@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using CapaEntidad;
+using CapaNegocio;
 using Guna.UI2.WinForms;
 
 namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
@@ -17,6 +19,10 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         }
 
         private readonly List<Mensaje> conversacion = new List<Mensaje>();
+        private readonly clsAsistente_N objAsistente = new clsAsistente_N();
+        // Id del usuario en dbo.Usuario para guardar el historial (ConsultaAsistente).
+        // Queda en null hasta que el login valide contra la BD; mientras tanto no se guarda historial.
+        private int? idUsuario = null;
         private string nombreUsuario = "Rosa";
         private string inicialesUsuario = "RT";
         private int anchoAnterior;
@@ -48,14 +54,16 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return i > 0 ? limpio.Substring(0, i) : limpio;
         }
 
+        // Solo el saludo: ya no se ejecutan preguntas de ejemplo al abrir (cada una consultaría la BD).
         private void ConversacionInicial()
         {
             conversacion.Clear();
-            Agregar(true, "Hola, " + nombreUsuario + ". Puedo consultar la agenda, los pacientes y los pagos. Escribe tu pregunta o usa una palabra clave.", null, "08:02");
-            Agregar(false, "citas mañana", null, "08:03");
-            Responder("citas mañana", "08:03");
-            Agregar(false, "saldo Castillo", null, "08:05");
-            Responder("saldo Castillo", "08:05");
+            Agregar(true, Saludo(), null);
+        }
+
+        private string Saludo()
+        {
+            return "Hola, " + nombreUsuario + ". Puedo consultar la agenda, los pacientes y los pagos. Escribe tu pregunta o usa una palabra clave.";
         }
 
         // ===================================================== Burbujas de chat
@@ -189,88 +197,31 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return t;
         }
 
-        // =============================================== Palabras clave (v0.1)
+        // ==================================================== Respuestas (BD)
 
-        /// <summary>Responde por palabras clave. Solo consulta datos; nunca modifica citas, fichas ni pagos.</summary>
-        private void Responder(string pregunta, string hora = null)
+        /// <summary>
+        /// Pide la respuesta a la Capa de Negocio (palabras clave sobre datos reales).
+        /// Solo consulta datos; nunca modifica citas, fichas ni pagos.
+        /// </summary>
+        private void Responder(string pregunta)
         {
-            // TODO (pendiente BD): consultar las vistas (vw_Citas, vw_SaldoPaciente, vw_Pagos, vw_Atenciones)
-            // con el usuario de solo lectura y guardar la consulta en ConsultaAsistente.
-            string k = pregunta.ToLowerInvariant();
-            string respuesta;
-            string[][] tabla = null;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                clsRespuestaAsistente r = objAsistente.mtdResponder(pregunta, idUsuario);
+                Agregar(true, r.texto, r.tabla);
+                MostrarEstado(!r.errorConexion);
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+        }
 
-            if (k.Contains("confirm"))
-            {
-                var lista = new List<string>();
-                foreach (object[] c in DatosDemo.CitasHoy)
-                    if ((string)c[4] == "Sin confirmar") lista.Add(c[1] + " (" + c[0] + ")");
-                respuesta = "Hoy hay " + lista.Count + " pacientes sin confirmar: " + string.Join(" y ", lista) + ".";
-            }
-            else if (k.Contains("recordatorio"))
-            {
-                int n = 0;
-                foreach (object[] r in DatosDemo.RecordatoriosManana) if ((string)r[4] == "Pendiente") n++;
-                respuesta = "Hay " + n + " recordatorios pendientes para las citas de mañana. Puedes enviarlos desde el Panel principal con el botón \"Avisar\".";
-            }
-            else if (k.Contains("cobr"))
-            {
-                decimal total = 0;
-                foreach (object[] p in DatosDemo.PagosHoy) total += (decimal)p[7];
-                respuesta = "Hoy se cobraron " + Tema.Dinero(total) + " en " + DatosDemo.PagosHoy.Length + " pagos.";
-            }
-            else if (k.Contains("alergi"))
-            {
-                respuesta = "María Elena Castillo es alérgica a la penicilina y tiene hipertensión arterial.";
-            }
-            else if (k.Contains("visita"))
-            {
-                respuesta = "La última visita de María Elena Castillo (HC-00482) fue el 05/11/2026 con el Dr. M. Quispe: evaluación y radiografía de la pieza 14.";
-            }
-            else if (k.Contains("saldo") && (k.Contains("castillo") || k.Contains("maría") || k.Contains("maria")))
-            {
-                respuesta = "María Elena Castillo (HC-00482) tiene un saldo de S/ 1 165.00 en su plan de tratamiento. Hoy debe la resina de la pieza 14 (S/ 180.00) y la radiografía (S/ 35.00).";
-            }
-            else if (k.Contains("saldo"))
-            {
-                respuesta = "Estos pacientes tienen saldo pendiente (total S/ 4 315.00):";
-                tabla = new[]
-                {
-                    new[] { "Paciente", "Historia", "Saldo" },
-                    new[] { "Ricardo Gutiérrez Paz", "HC-00076", "S/ 2 000.00" },
-                    new[] { "María Elena Castillo", "HC-00482", "S/ 1 165.00" },
-                    new[] { "Luis Fernández Soto", "HC-00298", "S/ 1 150.00" },
-                };
-            }
-            else if (k.Contains("mañana") || k.Contains("manana"))
-            {
-                var filas = new List<string[]> { new[] { "Hora", "Paciente", "Tratamiento", "Recordatorio" } };
-                foreach (object[] r in DatosDemo.RecordatoriosManana)
-                    if ((string)r[4] == "Pendiente") filas.Add(new[] { (string)r[0], (string)r[1], (string)r[3], (string)r[4] });
-                respuesta = "Mañana, lunes 23/11, hay " + DatosDemo.RecordatoriosManana.Length + " citas. " + (filas.Count - 1) + " todavía no tienen recordatorio:";
-                tabla = filas.ToArray();
-            }
-            else if (k.Contains("hoy"))
-            {
-                int atendidas = 0, consulta = 0, confirmadas = 0, sin = 0;
-                foreach (object[] c in DatosDemo.CitasHoy)
-                {
-                    switch ((string)c[4])
-                    {
-                        case "Atendida": atendidas++; break;
-                        case "En consulta": consulta++; break;
-                        case "Confirmada": confirmadas++; break;
-                        case "Sin confirmar": sin++; break;
-                    }
-                }
-                respuesta = "Hoy hay " + DatosDemo.CitasHoy.Length + " citas: " + atendidas + " atendidas, " + consulta + " en consulta, " +
-                            confirmadas + " confirmadas y " + sin + " sin confirmar.";
-            }
-            else
-            {
-                respuesta = "Prueba con una palabra clave: \"citas hoy\", \"citas mañana\", \"sin confirmar\", \"saldo\" seguido del apellido, \"cobrado hoy\" o \"alergias\" seguido del apellido.";
-            }
-            Agregar(true, respuesta, tabla, hora);
+        private void MostrarEstado(bool conectado)
+        {
+            lblConectado.Text = conectado ? "Conectado" : "Sin conexión a la BD";
+            lblPuntoEstado.ForeColor = conectado ? Tema.Ok : Tema.Bad;
         }
 
         private void Enviar()
@@ -309,8 +260,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnBorrarConversacion_Click(object sender, EventArgs e)
         {
-            conversacion.Clear();
-            Agregar(true, "Hola, " + nombreUsuario + ". Puedo consultar la agenda, los pacientes y los pagos. Escribe tu pregunta o usa una palabra clave.", null);
+            ConversacionInicial();
         }
     }
 }

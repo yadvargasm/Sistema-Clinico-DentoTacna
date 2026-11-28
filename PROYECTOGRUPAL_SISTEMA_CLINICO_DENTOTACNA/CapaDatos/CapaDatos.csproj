@@ -42,6 +42,7 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="clsAsistente_D.cs" />
     <Compile Include="clsConexion.cs" />
     <Compile Include="clsEspecialidad_D.cs" />
     <Compile Include="clsOdontologo_D.cs" />

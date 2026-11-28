@@ -28,7 +28,7 @@
    8.  Pagos          -> recibos y a qué fila del plan se aplican.
    9.  Asistente IA   -> registro de consultas.
    10. Vistas         -> consultas listas para el panel, pagos y el asistente IA.
-   11. Procedimientos -> USP_ (Odontólogo y Tratamiento).
+   11. Procedimientos -> USP_ (Odontólogo, Tratamiento) y USP_IA_ (Asistente IA).
    12. Datos iniciales.
 
    CONVENCIONES (para seguir añadiendo tablas)
@@ -785,6 +785,121 @@ BEGIN
 END
 GO
 
+-- ---------------------------------------------------------- Asistente IA
+-- Todos son de SOLO LECTURA y leen únicamente las vistas de la sección 10,
+-- salvo USP_IA_RegistrarConsulta, que guarda el historial del chat.
+
+-- Citas de un día. @IdEstadoCita opcional (ej. 2 = Sin confirmar).
+CREATE OR ALTER PROCEDURE dbo.USP_IA_CitasPorFecha
+    @Fecha         DATE,
+    @IdEstadoCita  TINYINT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdCita, Hora, IdPaciente, NumeroHistoria, Paciente, Telefono,
+            Tratamiento, Odontologo, IdEstadoCita, Estado, Recordatorio
+    FROM    dbo.vw_Citas
+    WHERE   Fecha = @Fecha
+      AND   (@IdEstadoCita IS NULL OR IdEstadoCita = @IdEstadoCita)
+    ORDER BY Hora, Paciente;
+END
+GO
+
+-- Busca pacientes activos por nombre, apellido, N.° de historia o documento (máx. 10).
+-- Sin distinguir tildes ni mayúsculas: "maria" encuentra a "María".
+CREATE OR ALTER PROCEDURE dbo.USP_IA_BuscarPaciente
+    @Texto NVARCHAR(60)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (10)
+            IdPaciente, NumeroHistoria, Nombres + N' ' + Apellidos AS Paciente
+    FROM    dbo.Paciente
+    WHERE   Activo = 1
+      AND  ((Nombres + N' ' + Apellidos) COLLATE Latin1_General_CI_AI LIKE N'%' + @Texto + N'%'
+            OR NumeroHistoria  = @Texto
+            OR NumeroDocumento = @Texto)
+    ORDER BY Apellidos, Nombres;
+END
+GO
+
+-- Filas del plan con saldo de un paciente.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_SaldoPaciente
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  Tratamiento, PiezaDental, Fecha, Total, ACuenta, Saldo
+    FROM    dbo.vw_PlanSaldo
+    WHERE   IdPaciente = @IdPaciente AND Saldo > 0
+    ORDER BY CASE WHEN Fecha IS NULL THEN 1 ELSE 0 END, Fecha;
+END
+GO
+
+-- Todos los pacientes que deben algo, de mayor a menor saldo.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_PacientesConSaldo
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdPaciente, NumeroHistoria, Paciente, Total, TotalPagado, Saldo
+    FROM    dbo.vw_SaldoPaciente
+    ORDER BY Saldo DESC;
+END
+GO
+
+-- Lo cobrado en un día, agrupado por método de pago.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_Cobrado
+    @Fecha DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  Metodo, COUNT(*) AS Pagos, SUM(Importe) AS Importe
+    FROM    dbo.vw_Pagos
+    WHERE   Fecha = @Fecha
+    GROUP BY Metodo
+    ORDER BY SUM(Importe) DESC;
+END
+GO
+
+-- Alertas de la anamnesis (sin filas = el paciente no tiene alertas).
+CREATE OR ALTER PROCEDURE dbo.USP_IA_AlertasPaciente
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  Alertas
+    FROM    dbo.vw_AlertasPaciente
+    WHERE   IdPaciente = @IdPaciente;
+END
+GO
+
+-- Última atención registrada del paciente.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_UltimaVisita
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (1)
+            Fecha, Odontologo, PiezaDental, Motivo, Diagnostico, Procedimiento
+    FROM    dbo.vw_Atenciones
+    WHERE   IdPaciente = @IdPaciente
+    ORDER BY Fecha DESC, IdAtencion DESC;
+END
+GO
+
+-- Guarda una pregunta y su respuesta en el historial del asistente.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_RegistrarConsulta
+    @IdUsuario  INT,
+    @Pregunta   NVARCHAR(1000),
+    @Respuesta  NVARCHAR(MAX) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.ConsultaAsistente (IdUsuario, Pregunta, Respuesta)
+    VALUES (@IdUsuario, @Pregunta, @Respuesta);
+END
+GO
+
 /* =====================================================================
    12. DATOS INICIALES
    ===================================================================== */
@@ -891,6 +1006,15 @@ GO
    GRANT SELECT ON dbo.vw_Pagos           TO asistente_ia;
    GRANT SELECT ON dbo.vw_Atenciones      TO asistente_ia;
    GRANT SELECT ON dbo.vw_AlertasPaciente TO asistente_ia;
+   -- Procedimientos del asistente (leen las vistas de arriba):
+   GRANT EXECUTE ON dbo.USP_IA_CitasPorFecha     TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_BuscarPaciente    TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_SaldoPaciente     TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_PacientesConSaldo TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_Cobrado           TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_AlertasPaciente   TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_UltimaVisita      TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_RegistrarConsulta TO asistente_ia;  -- única escritura: el historial
 
    (En SQL Server local primero se crea el LOGIN en master y luego
     CREATE USER asistente_ia FOR LOGIN asistente_ia;)
