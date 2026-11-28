@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using CapaEntidad;
 using CapaNegocio;
@@ -58,12 +59,18 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         private void ConversacionInicial()
         {
             conversacion.Clear();
-            Agregar(true, Saludo(), null);
+            bool conIA = objAsistente.mtdModo() != "Palabras clave";
+            lblSubtitulo.Text = conIA
+                ? "Pregunta con tus palabras sobre citas, pacientes y pagos · " + objAsistente.mtdModo()
+                : "Consultas por palabras clave sobre citas, pacientes y pagos";
+            Agregar(true, Saludo(conIA), null);
         }
 
-        private string Saludo()
+        private string Saludo(bool conIA)
         {
-            return "Hola, " + nombreUsuario + ". Puedo consultar la agenda, los pacientes y los pagos. Escribe tu pregunta o usa una palabra clave.";
+            return "Hola, " + nombreUsuario + ". Puedo consultar la agenda, los pacientes y los pagos. " +
+                   (conIA ? "Pregúntame con tus palabras, por ejemplo: ¿la señora Castillo debe algo y tiene alergias?"
+                          : "Escribe tu pregunta o usa una palabra clave.");
         }
 
         // ===================================================== Burbujas de chat
@@ -197,41 +204,60 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return t;
         }
 
-        // ==================================================== Respuestas (BD)
+        // ==================================================== Respuestas (BD / IA)
+
+        private bool respondiendo;
 
         /// <summary>
-        /// Pide la respuesta a la Capa de Negocio (palabras clave sobre datos reales).
+        /// Pide la respuesta a la Capa de Negocio: Claude Haiku 5.5 si hay API key, o palabras clave si no.
+        /// Es asíncrono para que la ventana no se congele mientras la IA responde.
         /// Solo consulta datos; nunca modifica citas, fichas ni pagos.
         /// </summary>
-        private void Responder(string pregunta)
+        private async Task Responder(string pregunta)
         {
-            Cursor = Cursors.WaitCursor;
+            respondiendo = true;
+            btnEnviar.Enabled = false;
+            var escribiendo = new Mensaje { EsBot = true, Texto = "Escribiendo…", Hora = DateTime.Now.ToString("HH:mm") };
+            conversacion.Add(escribiendo);
+            RedibujarConversacion();
             try
             {
-                clsRespuestaAsistente r = objAsistente.mtdResponder(pregunta, idUsuario);
-                Agregar(true, r.texto, r.tabla);
-                MostrarEstado(!r.errorConexion);
+                clsRespuestaAsistente r = await objAsistente.mtdResponderAsync(pregunta, idUsuario);
+                conversacion.Remove(escribiendo);
+                string texto = string.IsNullOrEmpty(r.avisoIA)
+                    ? r.texto
+                    : r.texto + Environment.NewLine + Environment.NewLine + "(Respondí con palabras clave: " + r.avisoIA + ")";
+                Agregar(true, texto, r.tabla);
+                MostrarEstado(!r.errorConexion, r.usoIA);
+            }
+            catch (Exception ex)
+            {
+                // Último recurso: un error inesperado no debe cerrar la aplicación.
+                conversacion.Remove(escribiendo);
+                Agregar(true, "Ocurrió un error inesperado: " + ex.Message, null);
             }
             finally
             {
-                Cursor = Cursors.Default;
+                respondiendo = false;
+                btnEnviar.Enabled = true;
             }
         }
 
-        private void MostrarEstado(bool conectado)
+        private void MostrarEstado(bool conectado, bool usoIA)
         {
-            lblConectado.Text = conectado ? "Conectado" : "Sin conexión a la BD";
+            string modo = usoIA ? objAsistente.mtdModo() : "Palabras clave";
+            lblConectado.Text = conectado ? "Conectado · " + modo : "Sin conexión a la BD";
             lblPuntoEstado.ForeColor = conectado ? Tema.Ok : Tema.Bad;
         }
 
-        private void Enviar()
+        private async void Enviar()
         {
             string pregunta = txtMensaje.Text.Trim();
-            if (pregunta == "") return;
+            if (pregunta == "" || respondiendo) return;
             Agregar(false, pregunta, null);
-            Responder(pregunta);
             txtMensaje.Clear();
             txtMensaje.Focus();
+            await Responder(pregunta);
         }
 
         private void btnEnviar_Click(object sender, EventArgs e) { Enviar(); }
@@ -260,6 +286,8 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnBorrarConversacion_Click(object sender, EventArgs e)
         {
+            if (respondiendo) return;
+            objAsistente.mtdReiniciarConversacion();
             ConversacionInicial();
         }
     }

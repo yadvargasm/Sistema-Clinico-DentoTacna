@@ -151,12 +151,113 @@ Cambios:
 Verificación: la prueba de consola con la `.exe.config` de la app respondió bien las 24 preguntas contra la base local.
 Las filas de historial que dejó la prueba se borraron.
 
+Commit de la Fase 1: `373c394` (sin `App.config`, para no cambiar la conexión de los compañeros).
+
+---
+
+## Fase 2 — Bitácora (28/11/2026)
+
+### Paso 1. Paquete NuGet `Anthropic` 13.14.0 en `CapaNegocio`
+- Se agregó como `PackageReference` en `CapaNegocio.csproj` (Visual Studio lo restaura solo al compilar).
+  El proyecto principal sigue con `packages.config` (Guna.UI2); no se mezclan los dos formatos en el mismo proyecto.
+- `CapaNegocio.csproj` pasó a `<LangVersion>latest</LangVersion>`: el SDK usa propiedades `required` (C# 11).
+- El SDK trae sus dependencias (`System.Text.Json`, `System.Memory`, etc.), que se copian al `bin` de la app.
+
+### Paso 2. `IProveedorIA` y `ProveedorClaude` (CapaNegocio)
+| Archivo | Qué es |
+|---|---|
+| `IProveedorIA.cs` | Interfaz: `Nombre`, `ResponderAsync(pregunta)`, `Reiniciar()`. Si algún día se cambia de IA, se escribe otra clase con esta interfaz |
+| `ProveedorClaude.cs` | Claude Haiku 5.5 (`claude-haiku-5-5`) con *tool use*, effort `low`, máx. 4096 tokens de salida |
+
+**Herramientas** (cada una llama a una consulta pública de `clsAsistente_N`, que ya existía en la Fase 1):
+
+| Herramienta | Parámetros | Consulta |
+|---|---|---|
+| `citas_del_dia` | `fecha` (AAAA-MM-DD) | `mtdCitasPorFecha` |
+| `buscar_paciente` | `texto` | `mtdBuscarPaciente` |
+| `saldo_paciente` | `id_paciente` | `mtdSaldoPaciente` |
+| `pacientes_con_saldo` | — | `mtdPacientesConSaldo` |
+| `cobrado_del_dia` | `fecha` | `mtdCobrado` |
+| `alertas_paciente` | `id_paciente` | `mtdAlertasPaciente` |
+| `ultima_visita` | `id_paciente` | `mtdUltimaVisita` |
+
+**Cómo responde una pregunta** (ciclo de herramientas, máx. 8 vueltas):
+1. Envía la pregunta, las instrucciones del sistema (con la fecha de hoy) y las 7 herramientas.
+2. Si Claude pide herramientas, las ejecuta en la BD y le devuelve los resultados en un solo mensaje.
+   Si una falla (parámetro inválido, BD caída), se devuelve con `is_error` y Claude lo explica.
+3. Cuando Claude ya no pide herramientas, su texto es la respuesta final.
+
+**Detalles:**
+- **Datos mínimos:** a la IA solo le llegan las columnas de los `USP_IA_*`, sin `IdCita` ni `IdEstadoCita`.
+  Nunca se envían el DNI, la dirección ni la anamnesis completa (solo el texto de alertas cuando se pregunta por ellas).
+- **Memoria de la conversación:** guarda los mensajes completos para entender preguntas de seguimiento ("¿y sus alergias?").
+  "Borrar conversación" la reinicia; a los 40 mensajes empieza de nuevo sola.
+- **Respuesta para el chat:** si Claude responde con una tabla Markdown, se separa del texto y se dibuja con la misma
+  tabla del chat de la Fase 1. Se quitan las negritas y los títulos.
+- **TLS:** si la PC no tiene activado TLS 1.2, se activa (la API de Anthropic lo exige).
+- Si Claude rechaza la pregunta (`stop_reason = refusal`), se responde "No puedo responder esa consulta.".
+
+### Paso 3. `clsAsistente_N` decide qué usar
+- `mtdResponderAsync(pregunta, idUsuario)`: si la PC tiene la variable `ANTHROPIC_API_KEY`, responde Claude.
+  Si no hay key o la IA falla, responde con palabras clave y explica el motivo en `avisoIA`:
+
+| Error del SDK | Aviso |
+|---|---|
+| `AnthropicUnauthorizedException` | La API key de Anthropic no es válida |
+| `AnthropicRateLimitException` | Se alcanzó el límite de uso de la IA |
+| `AnthropicIOException` / `HttpRequestException` | No hay conexión a internet |
+| `TaskCanceledException` | La IA tardó demasiado en responder |
+| otra `AnthropicException` | La IA no está disponible (detalle) |
+
+- `mtdResponder()` (síncrono, solo palabras clave) se mantiene igual que en la Fase 1.
+- `mtdModo()` devuelve "Claude Haiku 5.5" o "Palabras clave". `mtdReiniciarConversacion()` limpia la memoria.
+- `clsRespuestaAsistente` ganó `usoIA` y `avisoIA`.
+
+### Paso 4. Formulario `frmAsistente.cs`
+- La respuesta es **asíncrona** (`async/await`): la ventana no se congela mientras la IA piensa.
+  Mientras tanto aparece la burbuja "Escribiendo…" y se desactiva "Enviar".
+- El subtítulo y el saludo cambian según el modo: con IA invita a preguntar con sus palabras.
+- El panel Estado muestra "Conectado · Claude Haiku 5.5" o "Conectado · Palabras clave".
+- Si la IA falló, la respuesta termina con "(Respondí con palabras clave: motivo)".
+- El diseño (`.Designer.cs`) no se tocó.
+
+### Paso 5. Problema encontrado: DLL que no se copiaban
+`Anthropic.dll` pide `System.Diagnostics.DiagnosticSource` **8.0.0.0** y `System.Net.ServerSentEvents` **10.0.0.0**,
+pero el paquete trae las versiones **x.0.0.1**. MSBuild exige la versión exacta, así que no las copiaba al `bin`
+de la app y, al crear el cliente, la app se habría caído con `FileNotFoundException`.
+**Solución:** en `PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA.csproj` se agregaron referencias directas a esas dos
+DLL (desde `CapaNegocio\bin\$(Configuration)`). Ahora se copian y MSBuild genera solo el `bindingRedirect`.
+
+### Paso 6. Pruebas (todas con las DLL y la `.exe.config` reales de la app)
+1. **Compilación:** la solución compila sin errores (MSBuild, Debug, con `-restore`).
+2. **Sin API key:** modo "Palabras clave", respuestas iguales a la Fase 1.
+3. **Key falsa:** la API responde 401 y el asistente contesta con palabras clave más el aviso "La API key de Anthropic no es válida.".
+4. **Ciclo completo con un servidor simulado** (`ANTHROPIC_BASE_URL` apuntando a un servidor local que responde como la API):
+   Claude pide `buscar_paciente("Joaquín")` → `saldo_paciente(4)` + `alertas_paciente("x")`. Se verificó que:
+   - se ejecutan contra la BD real y los resultados vuelven como `tool_result` en un solo mensaje;
+   - el `id_paciente` inválido vuelve con `is_error = true` sin romper el ciclo;
+   - el razonamiento (`thinking` con su firma) se reenvía tal cual;
+   - modelo `claude-haiku-5-5`, effort `low`, 7 herramientas con su esquema;
+   - la tabla Markdown final se separa del texto y se quitan las negritas.
+5. **Fase 1 sin cambios:** las 24 preguntas de palabras clave responden igual (solo cambian las de "hoy" y "mañana",
+   porque los datos de prueba se cargaron el 27/11).
+
+**No probado todavía:** una pregunta real a Claude (falta la API key) y el formulario abierto en la app con IA.
+
+### Cómo activar la IA en una PC
+1. Crear una API key en console.anthropic.com (con crédito cargado).
+2. Guardarla como variable de entorno de Windows (una sola vez por PC):
+   `setx ANTHROPIC_API_KEY "sk-ant-..."`
+3. Cerrar y volver a abrir Visual Studio para que tome la variable.
+Sin este paso el asistente funciona igual, pero con palabras clave.
+
 ---
 
 ## Pendientes
 
-- [x] Base local creada en LocalDB y conexión corregida (Paso 7). Falta volver a mirar el formulario en la app.
+- [x] Base local creada en LocalDB y conexión corregida (Fase 1, Paso 7).
+- [x] **Fase 2:** NuGet `Anthropic`, `IProveedorIA`, `ProveedorClaude`, llamada asíncrona y respaldo a palabras clave.
+- [ ] Configurar `ANTHROPIC_API_KEY` y probar preguntas reales en el formulario.
 - [ ] Pasar `idUsuario` al formulario cuando el login valide contra `dbo.Usuario` (para guardar historial).
-- [ ] **Fase 2:** paquete NuGet `Anthropic`, `IProveedorIA`, `ProveedorClaude` con Haiku 5.5 usando las consultas
-      públicas de `clsAsistente_N` como herramientas, llamadas asíncronas y respaldo a palabras clave.
 - [ ] Opcional: conectar el asistente con el usuario de solo lectura `asistente_ia` (segunda cadena de conexión).
+- [ ] **Fase 3:** resumen del día en el panel, mensaje de WhatsApp para "Avisar".

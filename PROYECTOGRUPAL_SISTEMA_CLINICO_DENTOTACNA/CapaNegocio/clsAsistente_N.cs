@@ -4,17 +4,21 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
 using System.Linq;
+using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Anthropic.Exceptions;
 using CapaDatos;
 using CapaEntidad;
 
 namespace CapaNegocio
 {
     /// <summary>
-    /// Asistente IA. Fase 1: entiende palabras clave y contesta con datos reales de la BD.
-    /// Solo CONSULTA: nunca modifica citas, fichas ni pagos (lo único que guarda es el historial del chat).
-    /// Las consultas públicas (mtdCitasPorFecha, mtdSaldoPaciente, ...) serán las herramientas de la IA en la Fase 2.
+    /// Asistente IA. Solo CONSULTA: nunca modifica citas, fichas ni pagos (lo único que guarda es el historial del chat).
+    /// Fase 2: si hay API key responde Claude Haiku 5.5 (ProveedorClaude), usando como herramientas las consultas
+    /// públicas de esta clase (mtdCitasPorFecha, mtdSaldoPaciente, ...).
+    /// Fase 1 (respaldo): sin API key o si la IA falla, entiende palabras clave y contesta con datos reales de la BD.
     /// </summary>
     public class clsAsistente_N
     {
@@ -42,30 +46,116 @@ namespace CapaNegocio
 
         // ====================================================== Punto de entrada
 
+        // Fase 2: la IA (Claude Haiku 5.5). Es null si la PC no tiene la variable ANTHROPIC_API_KEY.
+        private IProveedorIA proveedorIA;
+        private bool iaRevisada;
+
+        private IProveedorIA ProveedorIA
+        {
+            get
+            {
+                if (!iaRevisada)
+                {
+                    iaRevisada = true;
+                    if (ProveedorClaude.HayApiKey) proveedorIA = new ProveedorClaude(this);
+                }
+                return proveedorIA;
+            }
+        }
+
+        /// <summary>"Claude Haiku 5.5" o "Palabras clave", para mostrar en el formulario.</summary>
+        public string mtdModo()
+        {
+            return ProveedorIA != null ? ProveedorIA.Nombre : "Palabras clave";
+        }
+
+        /// <summary>Empieza una conversación nueva (la IA olvida las preguntas anteriores).</summary>
+        public void mtdReiniciarConversacion()
+        {
+            if (ProveedorIA != null) ProveedorIA.Reiniciar();
+        }
+
         /// <summary>
-        /// Contesta una pregunta. Si <paramref name="idUsuario"/> tiene valor, guarda la consulta en el historial.
-        /// Nunca lanza errores de BD: los devuelve como texto con errorConexion = true.
+        /// Contesta una pregunta con la IA si está disponible; si no hay API key o la IA falla
+        /// (sin internet, key inválida, límite de uso), contesta con palabras clave y explica el motivo en avisoIA.
+        /// Si <paramref name="idUsuario"/> tiene valor, guarda la consulta en el historial.
         /// </summary>
-        public clsRespuestaAsistente mtdResponder(string pregunta, int? idUsuario)
+        public async Task<clsRespuestaAsistente> mtdResponderAsync(string pregunta, int? idUsuario)
         {
             pregunta = (pregunta ?? "").Trim();
-            clsRespuestaAsistente r;
-            try
+            clsRespuestaAsistente r = null;
+            string aviso = null;
+
+            if (ProveedorIA != null)
             {
-                r = ResponderPalabrasClave(pregunta);
+                try
+                {
+                    r = await ProveedorIA.ResponderAsync(pregunta).ConfigureAwait(false);
+                }
+                catch (AnthropicUnauthorizedException)
+                {
+                    aviso = "La API key de Anthropic no es válida.";
+                }
+                catch (AnthropicRateLimitException)
+                {
+                    aviso = "Se alcanzó el límite de uso de la IA. Espera un momento.";
+                }
+                catch (AnthropicIOException)
+                {
+                    aviso = "No hay conexión a internet.";
+                }
+                catch (HttpRequestException)
+                {
+                    aviso = "No hay conexión a internet.";
+                }
+                catch (TaskCanceledException)
+                {
+                    aviso = "La IA tardó demasiado en responder.";
+                }
+                catch (AnthropicException ex)
+                {
+                    aviso = "La IA no está disponible (" + ex.Message + ").";
+                }
             }
-            catch (SqlException ex)
+
+            if (r == null)
             {
-                r = ErrorConexion(ex.Message);
-            }
-            catch (InvalidOperationException ex)   // ej. falta la cadena "DentoTacnaDB" en App.config
-            {
-                r = ErrorConexion(ex.Message);
+                r = await Task.Run(() => ResponderSinIA(pregunta)).ConfigureAwait(false);
+                r.avisoIA = aviso;
             }
 
             if (idUsuario.HasValue && !r.errorConexion)
                 RegistrarHistorial(idUsuario.Value, pregunta, r);
             return r;
+        }
+
+        /// <summary>
+        /// Contesta solo con palabras clave (Fase 1), sin IA. Si <paramref name="idUsuario"/> tiene valor,
+        /// guarda la consulta en el historial. Nunca lanza errores de BD: los devuelve con errorConexion = true.
+        /// </summary>
+        public clsRespuestaAsistente mtdResponder(string pregunta, int? idUsuario)
+        {
+            pregunta = (pregunta ?? "").Trim();
+            clsRespuestaAsistente r = ResponderSinIA(pregunta);
+            if (idUsuario.HasValue && !r.errorConexion)
+                RegistrarHistorial(idUsuario.Value, pregunta, r);
+            return r;
+        }
+
+        private clsRespuestaAsistente ResponderSinIA(string pregunta)
+        {
+            try
+            {
+                return ResponderPalabrasClave(pregunta);
+            }
+            catch (SqlException ex)
+            {
+                return ErrorConexion(ex.Message);
+            }
+            catch (InvalidOperationException ex)   // ej. falta la cadena "DentoTacnaDB" en App.config
+            {
+                return ErrorConexion(ex.Message);
+            }
         }
 
         // ======================================================= Palabras clave
