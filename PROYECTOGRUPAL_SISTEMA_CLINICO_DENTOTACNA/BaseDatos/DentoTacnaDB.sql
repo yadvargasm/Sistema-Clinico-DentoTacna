@@ -887,6 +887,114 @@ BEGIN
 END
 GO
 
+-- Citas de un rango de fechas (la Capa de Negocio limita el rango a 31 días),
+-- con filtro opcional por nombre del odontólogo (sin distinguir tildes).
+CREATE OR ALTER PROCEDURE dbo.USP_IA_CitasPorRango
+    @Desde       DATE,
+    @Hasta       DATE,
+    @Odontologo  NVARCHAR(60) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  Fecha, Hora, NumeroHistoria, Paciente, Tratamiento, Odontologo, Estado
+    FROM    dbo.vw_Citas
+    WHERE   Fecha BETWEEN @Desde AND @Hasta
+      AND  (@Odontologo IS NULL
+            OR Odontologo COLLATE Latin1_General_CI_AI LIKE N'%' + @Odontologo + N'%')
+    ORDER BY Fecha, Hora, Paciente;
+END
+GO
+
+-- Lo cobrado en un período, agrupado por método de pago.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_CobradoPorRango
+    @Desde DATE,
+    @Hasta DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  Metodo, COUNT(*) AS Pagos, SUM(Importe) AS Importe
+    FROM    dbo.vw_Pagos
+    WHERE   Fecha BETWEEN @Desde AND @Hasta
+    GROUP BY Metodo
+    ORDER BY SUM(Importe) DESC;
+END
+GO
+
+-- Las últimas 10 atenciones del paciente, de la más reciente a la más antigua.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_HistorialAtenciones
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (10)
+            Fecha, Odontologo, PiezaDental, Motivo, Diagnostico, Procedimiento
+    FROM    dbo.vw_Atenciones
+    WHERE   IdPaciente = @IdPaciente
+    ORDER BY Fecha DESC, IdAtencion DESC;
+END
+GO
+
+-- Plan de tratamiento completo del paciente (todas las filas, no solo las que tienen saldo).
+-- Como vw_PlanSaldo, no incluye las filas canceladas ni los planes inactivos.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_PlanPaciente
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  Tratamiento, PiezaDental, Odontologo, Fecha, Estado,
+            Total, ACuenta, Saldo,
+            CASE WHEN FirmaPaciente = 1 THEN N'Sí' ELSE N'No' END AS Firmado
+    FROM    dbo.vw_PlanSaldo
+    WHERE   IdPaciente = @IdPaciente
+    ORDER BY CASE WHEN Fecha IS NULL THEN 1 ELSE 0 END, Fecha;
+END
+GO
+
+-- Resumen de un período en una sola tabla (Indicador, Detalle, Cantidad, Importe):
+-- citas por estado, citas por odontólogo y tratamientos agendados (sin canceladas),
+-- cobrado por método y pacientes nuevos.
+CREATE OR ALTER PROCEDURE dbo.USP_IA_Estadisticas
+    @Desde DATE,
+    @Hasta DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT Indicador, Detalle, Cantidad, Importe
+    FROM (
+        SELECT 1 AS Orden, N'Citas por estado' AS Indicador, Estado AS Detalle,
+               COUNT(*) AS Cantidad, CAST(NULL AS DECIMAL(12,2)) AS Importe
+        FROM   dbo.vw_Citas
+        WHERE  Fecha BETWEEN @Desde AND @Hasta
+        GROUP BY Estado
+
+        UNION ALL
+        SELECT 2, N'Citas por odontólogo', Odontologo, COUNT(*), NULL
+        FROM   dbo.vw_Citas
+        WHERE  Fecha BETWEEN @Desde AND @Hasta AND IdEstadoCita <> 6
+        GROUP BY Odontologo
+
+        UNION ALL
+        SELECT 3, N'Tratamientos agendados', t.Nombre, COUNT(*), NULL
+        FROM   dbo.vw_Citas c
+        JOIN   dbo.Tratamiento t ON t.IdTratamiento = c.IdTratamiento
+        WHERE  c.Fecha BETWEEN @Desde AND @Hasta AND c.IdEstadoCita <> 6
+        GROUP BY t.Nombre
+
+        UNION ALL
+        SELECT 4, N'Cobrado por método', Metodo, COUNT(*), CAST(SUM(Importe) AS DECIMAL(12,2))
+        FROM   dbo.vw_Pagos
+        WHERE  Fecha BETWEEN @Desde AND @Hasta
+        GROUP BY Metodo
+
+        UNION ALL
+        SELECT 5, N'Pacientes nuevos', N'Registrados en el período', COUNT(*), NULL
+        FROM   dbo.Paciente
+        WHERE  CONVERT(DATE, FechaRegistro) BETWEEN @Desde AND @Hasta
+    ) x
+    ORDER BY Orden, Cantidad DESC, Detalle;
+END
+GO
+
 -- Guarda una pregunta y su respuesta en el historial del asistente.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_RegistrarConsulta
     @IdUsuario  INT,
@@ -1014,6 +1122,11 @@ GO
    GRANT EXECUTE ON dbo.USP_IA_Cobrado           TO asistente_ia;
    GRANT EXECUTE ON dbo.USP_IA_AlertasPaciente   TO asistente_ia;
    GRANT EXECUTE ON dbo.USP_IA_UltimaVisita      TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_CitasPorRango     TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_CobradoPorRango   TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_HistorialAtenciones TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_PlanPaciente      TO asistente_ia;
+   GRANT EXECUTE ON dbo.USP_IA_Estadisticas      TO asistente_ia;
    GRANT EXECUTE ON dbo.USP_IA_RegistrarConsulta TO asistente_ia;  -- única escritura: el historial
 
    (En SQL Server local primero se crea el LOGIN en master y luego

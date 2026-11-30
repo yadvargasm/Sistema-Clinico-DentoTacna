@@ -158,6 +158,8 @@ namespace CapaNegocio
                 "explica que eso se hace en el módulo correspondiente del sistema.\n" +
                 "- Para preguntas sobre un paciente usa primero buscar_paciente. Si coinciden varios, pregunta a cuál se refiere " +
                 "y muestra su N.° de historia. Si no lo encuentras con el nombre completo, prueba solo con el apellido.\n" +
+                "- Para períodos usa las herramientas de rango (citas_rango, cobrado_rango, estadisticas). \"Esta semana\" va de lunes a " +
+                "domingo y \"este mes\" del día 1 al último día del mes, salvo que el usuario diga otra cosa.\n" +
                 "- Montos en soles con el formato S/ 1 065.00. Fechas dd/mm/aaaa y horas hh:mm.\n" +
                 "- Responde en español, breve y directo, sin negritas ni títulos. Cuando muestres varias filas (citas, pacientes, " +
                 "pagos, filas del plan) usa una sola tabla Markdown con encabezado, solo con las columnas útiles.\n" +
@@ -176,7 +178,7 @@ namespace CapaNegocio
             Herramienta("buscar_paciente",
                 "Busca pacientes activos por nombre, apellido, N.° de historia (ej. HC-00001) o documento, sin distinguir tildes. " +
                 "Devuelve hasta 10 con su IdPaciente. Úsala antes de cualquier herramienta que pida id_paciente.",
-                ("texto", "string", "Nombre, apellido, N.° de historia o documento a buscar.")),
+                ("texto", "string", "Nombre, apellido, N.° de historia o documento a buscar.", true)),
             Herramienta("saldo_paciente",
                 "Filas del plan de tratamiento de un paciente que tienen saldo pendiente: tratamiento, pieza, fecha, total, a cuenta y saldo.",
                 IdPaciente()),
@@ -191,19 +193,53 @@ namespace CapaNegocio
             Herramienta("ultima_visita",
                 "Última atención registrada de un paciente: fecha, odontólogo, pieza, motivo, diagnóstico y procedimiento.",
                 IdPaciente()),
+
+            // ---------------------------------------------------------- Fase 2.1
+            Herramienta("citas_rango",
+                "Citas entre dos fechas (máximo " + clsAsistente_N.MaxDiasCitas + " días): fecha, hora, paciente, tratamiento, " +
+                "odontólogo y estado. Sirve para \"la semana\", \"el mes\" o la agenda de un odontólogo. " +
+                "Para un solo día con teléfonos y recordatorios usa citas_del_dia.",
+                Desde(), Hasta(),
+                ("odontologo", "string", "Opcional. Nombre o apellido del odontólogo para ver solo su agenda (ej. Quispe).", false)),
+            Herramienta("cobrado_rango",
+                "Lo cobrado entre dos fechas (máximo " + clsAsistente_N.MaxDiasReportes + " días), agrupado por método de pago.",
+                Desde(), Hasta()),
+            Herramienta("historial_atenciones",
+                "Las últimas 10 atenciones de un paciente (fecha, odontólogo, pieza, motivo, diagnóstico y procedimiento), " +
+                "de la más reciente a la más antigua.",
+                IdPaciente()),
+            Herramienta("plan_tratamiento",
+                "Plan de tratamiento completo de un paciente: cada tratamiento con pieza, odontólogo, fecha, estado " +
+                "(Pendiente, En curso, Terminado), total, a cuenta, saldo y si el paciente lo firmó. No incluye los cancelados.",
+                IdPaciente()),
+            Herramienta("estadisticas",
+                "Resumen de un período (máximo " + clsAsistente_N.MaxDiasReportes + " días) en una tabla Indicador | Detalle | Cantidad | Importe: " +
+                "citas por estado, citas por odontólogo, tratamientos más agendados (sin canceladas), cobrado por método y pacientes nuevos.",
+                Desde(), Hasta()),
         };
 
-        private static (string, string, string) Fecha()
+        private static (string, string, string, bool) Fecha()
         {
-            return ("fecha", "string", "Fecha en formato AAAA-MM-DD.");
+            return ("fecha", "string", "Fecha en formato AAAA-MM-DD.", true);
         }
 
-        private static (string, string, string) IdPaciente()
+        private static (string, string, string, bool) Desde()
         {
-            return ("id_paciente", "integer", "IdPaciente devuelto por buscar_paciente.");
+            return ("desde", "string", "Fecha inicial en formato AAAA-MM-DD (incluida).", true);
         }
 
-        private static ToolUnion Herramienta(string nombre, string descripcion, params (string nombre, string tipo, string descripcion)[] parametros)
+        private static (string, string, string, bool) Hasta()
+        {
+            return ("hasta", "string", "Fecha final en formato AAAA-MM-DD (incluida).", true);
+        }
+
+        private static (string, string, string, bool) IdPaciente()
+        {
+            return ("id_paciente", "integer", "IdPaciente devuelto por buscar_paciente.", true);
+        }
+
+        private static ToolUnion Herramienta(string nombre, string descripcion,
+            params (string nombre, string tipo, string descripcion, bool requerido)[] parametros)
         {
             var propiedades = new Dictionary<string, JsonElement>();
             foreach (var p in parametros)
@@ -216,7 +252,7 @@ namespace CapaNegocio
                 InputSchema = new InputSchema
                 {
                     Properties = propiedades,
-                    Required = parametros.Select(p => p.nombre).ToList(),
+                    Required = parametros.Where(p => p.requerido).Select(p => p.nombre).ToList(),
                 },
             };
         }
@@ -261,13 +297,31 @@ namespace CapaNegocio
                 case "cobrado_del_dia": return ComoTexto(consultas.mtdCobrado(LeerFecha(e)), "No se registraron pagos ese día.");
                 case "alertas_paciente": return ComoTexto(consultas.mtdAlertasPaciente(LeerId(e)), "El paciente no tiene alertas en su anamnesis.");
                 case "ultima_visita": return ComoTexto(consultas.mtdUltimaVisita(LeerId(e)), "El paciente no tiene atenciones registradas.");
+                case "citas_rango":
+                    return ComoTexto(consultas.mtdCitasPorRango(LeerFecha(e, "desde"), LeerFecha(e, "hasta"), LeerOpcional(e, "odontologo")),
+                                     "No hay citas en ese período.");
+                case "cobrado_rango":
+                    return ComoTexto(consultas.mtdCobradoPorRango(LeerFecha(e, "desde"), LeerFecha(e, "hasta")), "No se registraron pagos en ese período.");
+                case "historial_atenciones": return ComoTexto(consultas.mtdHistorialAtenciones(LeerId(e)), "El paciente no tiene atenciones registradas.");
+                case "plan_tratamiento": return ComoTexto(consultas.mtdPlanPaciente(LeerId(e)), "El paciente no tiene plan de tratamiento.");
+                case "estadisticas":
+                    return ComoTexto(consultas.mtdEstadisticas(LeerFecha(e, "desde"), LeerFecha(e, "hasta")), "No hay datos en ese período.");
                 default: throw new ArgumentException("Herramienta desconocida: " + nombre);
             }
         }
 
-        private static DateTime LeerFecha(IReadOnlyDictionary<string, JsonElement> e)
+        private static DateTime LeerFecha(IReadOnlyDictionary<string, JsonElement> e, string nombre = "fecha")
         {
-            return DateTime.ParseExact(e["fecha"].GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return DateTime.ParseExact(e[nombre].GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Parámetro de texto opcional: null si Claude no lo envió o vino vacío.</summary>
+        private static string LeerOpcional(IReadOnlyDictionary<string, JsonElement> e, string nombre)
+        {
+            if (!e.TryGetValue(nombre, out JsonElement v) || v.ValueKind != JsonValueKind.String) return null;
+            string texto = v.GetString().Trim();
+            if (texto == "") return null;
+            return texto.Length > 60 ? texto.Substring(0, 60) : texto;
         }
 
         private static string LeerTexto(IReadOnlyDictionary<string, JsonElement> e)

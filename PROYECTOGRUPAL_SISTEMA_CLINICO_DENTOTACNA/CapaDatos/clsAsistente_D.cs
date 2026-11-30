@@ -67,6 +67,46 @@ namespace CapaDatos
             return Consultar(cmd);
         }
 
+        public DataTable mtdCitasPorRango(DateTime desde, DateTime hasta, string odontologo)
+        {
+            SqlCommand cmd = CrearComando("USP_IA_CitasPorRango");
+            cmd.Parameters.Add("@Desde", SqlDbType.Date).Value = desde.Date;
+            cmd.Parameters.Add("@Hasta", SqlDbType.Date).Value = hasta.Date;
+            cmd.Parameters.Add("@Odontologo", SqlDbType.NVarChar, 60).Value =
+                string.IsNullOrWhiteSpace(odontologo) ? (object)DBNull.Value : odontologo.Trim();
+            return Consultar(cmd);
+        }
+
+        public DataTable mtdCobradoPorRango(DateTime desde, DateTime hasta)
+        {
+            SqlCommand cmd = CrearComando("USP_IA_CobradoPorRango");
+            cmd.Parameters.Add("@Desde", SqlDbType.Date).Value = desde.Date;
+            cmd.Parameters.Add("@Hasta", SqlDbType.Date).Value = hasta.Date;
+            return Consultar(cmd);
+        }
+
+        public DataTable mtdHistorialAtenciones(int idPaciente)
+        {
+            SqlCommand cmd = CrearComando("USP_IA_HistorialAtenciones");
+            cmd.Parameters.Add("@IdPaciente", SqlDbType.Int).Value = idPaciente;
+            return Consultar(cmd);
+        }
+
+        public DataTable mtdPlanPaciente(int idPaciente)
+        {
+            SqlCommand cmd = CrearComando("USP_IA_PlanPaciente");
+            cmd.Parameters.Add("@IdPaciente", SqlDbType.Int).Value = idPaciente;
+            return Consultar(cmd);
+        }
+
+        public DataTable mtdEstadisticas(DateTime desde, DateTime hasta)
+        {
+            SqlCommand cmd = CrearComando("USP_IA_Estadisticas");
+            cmd.Parameters.Add("@Desde", SqlDbType.Date).Value = desde.Date;
+            cmd.Parameters.Add("@Hasta", SqlDbType.Date).Value = hasta.Date;
+            return Consultar(cmd);
+        }
+
         /// <summary>Guarda la pregunta y la respuesta en dbo.ConsultaAsistente.</summary>
         public void mtdRegistrarConsulta(int idUsuario, string pregunta, string respuesta)
         {

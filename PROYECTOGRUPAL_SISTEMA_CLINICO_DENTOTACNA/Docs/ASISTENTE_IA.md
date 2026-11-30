@@ -251,13 +251,95 @@ DLL (desde `CapaNegocio\bin\$(Configuration)`). Ahora se copian y MSBuild genera
 3. Cerrar y volver a abrir Visual Studio para que tome la variable.
 Sin este paso el asistente funciona igual, pero con palabras clave.
 
+### Paso 7. Primera prueba real en la app (28/11/2026)
+- Se creó la API key en console.anthropic.com con la opción **"En otro lugar"** (clave de API). Las otras opciones
+  ("Tu propia computadora", nube, CI) inician sesión con la CLI `ant` y solo servirían en esa PC.
+- Se guardó con `setx ANTHROPIC_API_KEY` y se reinició Visual Studio. El subtítulo pasó a "· Claude Haiku 5.5".
+- Preguntas reales: "cobrado hoy" respondió "No se registraron pagos hoy (28/11/2026)" (correcto: los pagos de prueba
+  son del 27/11). "Dame una lista de todos los pacientes" respondió que no tiene esa herramienta y ofreció las que sí tiene,
+  sin inventar datos. El panel Estado mostró "Conectado · Claude Haiku 5.5".
+
+### Paso 8. Qué puede y qué no puede consultar (con las 7 herramientas)
+- **Puede:** citas de un día, buscar pacientes, saldos, quiénes deben, cobrado de un día, alertas y última visita.
+  También combinar varias en una pregunta, recordar la conversación y entender fechas en palabras ("el viernes").
+- **Nunca podrá (por diseño):** crear, mover, confirmar o cancelar citas, registrar pagos o cambiar fichas.
+  No tiene ninguna herramienta que escriba.
+- **No podía (sin herramienta):** listas completas de pacientes, citas de varios días, historial completo, plan completo,
+  agenda por odontólogo y reportes del mes. Esto llevó a la Fase 2.1.
+- **Restringido a propósito:** DNI, dirección, responsable e imágenes (radiografías) no se envían a la IA,
+  para mandar el mínimo de datos de pacientes a un servicio externo.
+- **Para después:** odontograma y consentimientos tienen tablas en la BD, pero ningún módulo de la app guarda ahí todavía
+  (Pacientes sigue con `DatosDemo`). Se agregarán cuando ese módulo esté conectado.
+
+Commit de la Fase 2: `ea3f0da` (sin `App.config` ni `frmPagos`). Antes del commit se revisó el diff:
+no contiene API keys (solo el ejemplo `sk-ant-...` de la documentación), contraseñas ni cadenas de conexión con usuario,
+y `bin/` y `obj/` están en `.gitignore`.
+
+---
+
+## Fase 2.1 — Bitácora: 5 herramientas nuevas (28/11/2026)
+
+### Paso 1. Procedimientos en `BaseDatos/DentoTacnaDB.sql` (sección 11, "Asistente IA")
+| Procedimiento | Parámetros | Devuelve | Lee de |
+|---|---|---|---|
+| `USP_IA_CitasPorRango` | `@Desde`, `@Hasta`, `@Odontologo` (opcional) | Fecha, hora, paciente, tratamiento, odontólogo y estado. El odontólogo se busca por nombre sin distinguir tildes | `vw_Citas` |
+| `USP_IA_CobradoPorRango` | `@Desde`, `@Hasta` | Pagos e importe por método | `vw_Pagos` |
+| `USP_IA_HistorialAtenciones` | `@IdPaciente` | Últimas 10 atenciones | `vw_Atenciones` |
+| `USP_IA_PlanPaciente` | `@IdPaciente` | Todas las filas del plan (sin canceladas) con estado, total, a cuenta, saldo y si firmó | `vw_PlanSaldo` |
+| `USP_IA_Estadisticas` | `@Desde`, `@Hasta` | Una sola tabla `Indicador | Detalle | Cantidad | Importe`: citas por estado, citas por odontólogo, tratamientos agendados (sin canceladas), cobrado por método y pacientes nuevos | `vw_Citas`, `vw_Pagos`, `Paciente` |
+
+- Todos son de solo lectura y usan `CREATE OR ALTER`. **Para tenerlos en una base que ya existe, basta con ejecutar
+  la parte "Asistente IA" de la sección 11** (no hace falta recrear la base).
+- Se agregó su `GRANT EXECUTE` al bloque del usuario de solo lectura `asistente_ia`.
+
+### Paso 2. Capas
+- `CapaDatos/clsAsistente_D.cs`: `mtdCitasPorRango`, `mtdCobradoPorRango`, `mtdHistorialAtenciones`, `mtdPlanPaciente`,
+  `mtdEstadisticas` (parámetros tipados; odontólogo vacío = `NULL`).
+- `CapaNegocio/clsAsistente_N.cs`: los mismos métodos públicos y **validación de rangos** (`ValidarRango`):
+  la fecha final no puede ser anterior a la inicial, citas hasta **31 días** (`MaxDiasCitas`) y reportes hasta
+  **366 días** (`MaxDiasReportes`). Si no se cumple lanza `ArgumentException`, que vuelve a la IA como `is_error`
+  (y no se confunde con un error de conexión a la BD).
+
+### Paso 3. Herramientas en `ProveedorClaude.cs` (ahora son 12)
+| Herramienta | Parámetros | Para preguntas como |
+|---|---|---|
+| `citas_rango` | `desde`, `hasta`, `odontologo` (opcional) | ¿Cómo está la semana? · ¿Qué tiene el Dr. Quispe mañana? |
+| `cobrado_rango` | `desde`, `hasta` | ¿Cuánto se cobró este mes? |
+| `historial_atenciones` | `id_paciente` | ¿Qué se le ha hecho a Castillo Ugarte? |
+| `plan_tratamiento` | `id_paciente` | ¿Qué tratamientos tiene pendientes María Elena? |
+| `estadisticas` | `desde`, `hasta` | ¿Qué tratamiento se agendó más en noviembre? · ¿Cuántos pacientes nuevos hubo? |
+
+- El asistente de herramientas ahora acepta **parámetros opcionales** (el 4.° dato de cada parámetro indica si es obligatorio).
+- Instrucción nueva del sistema: para períodos usar las herramientas de rango; "esta semana" = lunes a domingo y
+  "este mes" = del día 1 al último día.
+- `citas_del_dia` se mantiene: es la única que trae teléfono y recordatorio (para confirmar citas).
+
+### Paso 4. Pruebas
+1. **Procedimientos en la base local:** se aplicaron solo los 5 nuevos (sin recrear la base). Resultados con los datos de prueba:
+   - estadísticas de noviembre: 8 citas (3 programadas, 2 sin confirmar, 1 atendida, 1 cancelada, 1 confirmada),
+     Quispe 5 y Paredes 2 (sin canceladas), cobrado S/ 2 050.00 y 4 pacientes nuevos;
+   - semana 23–29/11 de "quispe": sus 5 citas;
+   - plan de María Elena: 4 filas, incluida la endodoncia ya pagada (saldo 0) que `saldo_paciente` no muestra.
+2. **Compilación:** la solución compila sin errores.
+3. **Ciclo completo con el servidor simulado:** se pidieron las 5 herramientas en una sola respuesta, más dos casos borde:
+   - las 5 devolvieron datos reales de la BD en un solo mensaje de `tool_result`;
+   - `citas_rango` del 01/11 al 10/12 (40 días) volvió con `is_error = true`: "El rango no puede pasar de 31 días.";
+   - `citas_rango` con `odontologo` vacío trajo las citas de todos los odontólogos;
+   - la petición declara las 12 herramientas y en `citas_rango` solo `desde` y `hasta` son obligatorios.
+
+**No probado todavía:** preguntas reales a Claude con las herramientas nuevas (requiere abrir la app con la API key).
+
 ---
 
 ## Pendientes
 
 - [x] Base local creada en LocalDB y conexión corregida (Fase 1, Paso 7).
 - [x] **Fase 2:** NuGet `Anthropic`, `IProveedorIA`, `ProveedorClaude`, llamada asíncrona y respaldo a palabras clave.
-- [ ] Configurar `ANTHROPIC_API_KEY` y probar preguntas reales en el formulario.
+- [x] API key configurada y primeras preguntas reales en la app (Fase 2, Paso 7).
+- [x] **Fase 2.1:** citas por rango y por odontólogo, cobros por período, historial, plan completo y estadísticas.
+- [ ] Probar en la app las preguntas de la Fase 2.1 con Claude.
+- [ ] Avisar al equipo que ejecuten la parte "Asistente IA" de la sección 11 del script en su base.
+- [ ] Odontograma y consentimientos como herramientas, cuando el módulo de Pacientes guarde en la BD.
 - [ ] Pasar `idUsuario` al formulario cuando el login valide contra `dbo.Usuario` (para guardar historial).
 - [ ] Opcional: conectar el asistente con el usuario de solo lectura `asistente_ia` (segunda cadena de conexión).
 - [ ] **Fase 3:** resumen del día en el panel, mensaje de WhatsApp para "Avisar".

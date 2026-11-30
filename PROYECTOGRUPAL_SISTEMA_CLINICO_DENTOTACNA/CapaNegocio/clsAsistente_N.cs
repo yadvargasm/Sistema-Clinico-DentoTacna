@@ -44,6 +44,40 @@ namespace CapaNegocio
         public DataTable mtdAlertasPaciente(int idPaciente) { return Datos.mtdAlertasPaciente(idPaciente); }
         public DataTable mtdUltimaVisita(int idPaciente) { return Datos.mtdUltimaVisita(idPaciente); }
 
+        // Fase 2.1
+        public const int MaxDiasCitas = 31;       // ej. "¿cómo está el mes?"
+        public const int MaxDiasReportes = 366;   // ej. "¿cuánto se cobró este año?"
+
+        public DataTable mtdCitasPorRango(DateTime desde, DateTime hasta, string odontologo)
+        {
+            ValidarRango(desde, hasta, MaxDiasCitas);
+            return Datos.mtdCitasPorRango(desde, hasta, odontologo);
+        }
+
+        public DataTable mtdCobradoPorRango(DateTime desde, DateTime hasta)
+        {
+            ValidarRango(desde, hasta, MaxDiasReportes);
+            return Datos.mtdCobradoPorRango(desde, hasta);
+        }
+
+        public DataTable mtdHistorialAtenciones(int idPaciente) { return Datos.mtdHistorialAtenciones(idPaciente); }
+        public DataTable mtdPlanPaciente(int idPaciente) { return Datos.mtdPlanPaciente(idPaciente); }
+
+        public DataTable mtdEstadisticas(DateTime desde, DateTime hasta)
+        {
+            ValidarRango(desde, hasta, MaxDiasReportes);
+            return Datos.mtdEstadisticas(desde, hasta);
+        }
+
+        /// <summary>"hasta" no puede ser anterior a "desde" y el rango tiene un máximo de días.</summary>
+        private static void ValidarRango(DateTime desde, DateTime hasta, int maxDias)
+        {
+            if (hasta.Date < desde.Date)
+                throw new ArgumentException("La fecha final es anterior a la inicial.");
+            if ((hasta.Date - desde.Date).Days + 1 > maxDias)
+                throw new ArgumentException("El rango no puede pasar de " + maxDias + " días.");
+        }
+
         // ====================================================== Punto de entrada
 
         // Fase 2: la IA (Claude Haiku 5.5). Es null si la PC no tiene la variable ANTHROPIC_API_KEY.
