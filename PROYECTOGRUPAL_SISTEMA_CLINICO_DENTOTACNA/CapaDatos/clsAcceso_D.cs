@@ -6,11 +6,19 @@ namespace CapaDatos
 {
     public sealed class clsAcceso_D
     {
-        public DataRow BuscarCredencial(string usuario)
+        /// <summary>Cuenta activa con ese usuario Y ese rol (null si no hay): la BD hace la validación del rol.</summary>
+        public DataRow BuscarCredencial(string usuario, byte rol)
         {
             DataTable tabla = Consultar("dbo.USP_AccesoBuscar",
-                new SqlParameter("@NombreUsuario", SqlDbType.NVarChar, 50) { Value = usuario });
+                new SqlParameter("@NombreUsuario", SqlDbType.NVarChar, 50) { Value = usuario },
+                new SqlParameter("@IdRol", SqlDbType.TinyInt) { Value = rol });
             return tabla.Rows.Count == 0 ? null : tabla.Rows[0];
+        }
+
+        /// <summary>Roles de dbo.Rol (IdRol, Nombre) para los combos.</summary>
+        public DataTable ListarRoles()
+        {
+            return Consultar("dbo.USP_ListarRoles");
         }
 
         public bool RegistrarIngreso(int idUsuario, byte[] hash, byte rol)

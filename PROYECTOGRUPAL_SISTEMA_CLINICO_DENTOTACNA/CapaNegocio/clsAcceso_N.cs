@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Security.Cryptography;
 using CapaDatos;
@@ -20,13 +21,19 @@ namespace CapaNegocio
         public const int ClaveMinima = 8;
         private readonly clsAcceso_D datos = new clsAcceso_D();
 
-        public SesionUsuario Validar(string usuario, string clave)
+        /// <summary>
+        /// Doble validación del login: 1) la cuenta debe tener el <paramref name="rol"/> elegido en el combo
+        /// (lo filtra USP_AccesoBuscar) y 2) la clave debe coincidir con su hash PBKDF2.
+        /// Devuelve null si falla cualquiera de las dos, sin decir cuál (así no se revela qué usuarios existen).
+        /// </summary>
+        public SesionUsuario Validar(string usuario, string clave, RolUsuario rol)
         {
             if (string.IsNullOrWhiteSpace(usuario) || usuario.Length > 50 ||
-                string.IsNullOrEmpty(clave) || clave.Length > 256)
+                string.IsNullOrEmpty(clave) || clave.Length > 256 ||
+                !Enum.IsDefined(typeof(RolUsuario), rol))
                 return null;
 
-            DataRow credencial = datos.BuscarCredencial(usuario);
+            DataRow credencial = datos.BuscarCredencial(usuario, (byte)rol);
             byte[] sal = credencial == null ? new byte[16] : (byte[])credencial["Sal"];
             int iteraciones = credencial == null ? Iteraciones : (int)credencial["IteracionesClave"];
             byte[] hash = CalcularHash(clave, sal, iteraciones);
@@ -35,12 +42,21 @@ namespace CapaNegocio
                 return null;
 
             int id = (int)credencial["IdUsuario"];
-            byte rol = (byte)credencial["IdRol"];
-            if (!datos.RegistrarIngreso(id, hash, rol))
+            byte rolCuenta = (byte)credencial["IdRol"];
+            if (rolCuenta != (byte)rol || !datos.RegistrarIngreso(id, hash, rolCuenta))
                 return null;
 
             return new SesionUsuario(id, (string)credencial["NombreUsuario"],
-                (string)credencial["NombreCompleto"], (RolUsuario)rol, (string)credencial["Rol"]);
+                (string)credencial["NombreCompleto"], (RolUsuario)rolCuenta, (string)credencial["Rol"]);
+        }
+
+        /// <summary>Roles de la BD (IdRol → nombre) para el combo del login.</summary>
+        public List<KeyValuePair<RolUsuario, string>> ListarRoles()
+        {
+            var lista = new List<KeyValuePair<RolUsuario, string>>();
+            foreach (DataRow f in datos.ListarRoles().Rows)
+                lista.Add(new KeyValuePair<RolUsuario, string>((RolUsuario)Convert.ToByte(f["IdRol"]), Convert.ToString(f["Nombre"])));
+            return lista;
         }
 
         public DataTable ListarUsuarios(SesionUsuario sesion)

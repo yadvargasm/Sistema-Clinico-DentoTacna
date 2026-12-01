@@ -37,6 +37,8 @@
             this.pnlTarjeta = new Guna.UI2.WinForms.Guna2Panel();
             this.lblTitulo = new System.Windows.Forms.Label();
             this.lblIndicacion = new System.Windows.Forms.Label();
+            this.lblRol = new System.Windows.Forms.Label();
+            this.cboRol = new Guna.UI2.WinForms.Guna2ComboBox();
             this.lblUsuario = new System.Windows.Forms.Label();
             this.txtUsuario = new Guna.UI2.WinForms.Guna2TextBox();
             this.lblContrasenia = new System.Windows.Forms.Label();
@@ -132,12 +134,14 @@
             this.pnlTarjeta.Controls.Add(this.lblContrasenia);
             this.pnlTarjeta.Controls.Add(this.txtUsuario);
             this.pnlTarjeta.Controls.Add(this.lblUsuario);
+            this.pnlTarjeta.Controls.Add(this.cboRol);
+            this.pnlTarjeta.Controls.Add(this.lblRol);
             this.pnlTarjeta.Controls.Add(this.lblIndicacion);
             this.pnlTarjeta.Controls.Add(this.lblTitulo);
             this.pnlTarjeta.FillColor = System.Drawing.Color.White;
-            this.pnlTarjeta.Location = new System.Drawing.Point(462, 80);
+            this.pnlTarjeta.Location = new System.Drawing.Point(462, 46);
             this.pnlTarjeta.Name = "pnlTarjeta";
-            this.pnlTarjeta.Size = new System.Drawing.Size(380, 440);
+            this.pnlTarjeta.Size = new System.Drawing.Size(380, 508);
             this.pnlTarjeta.TabIndex = 1;
             //
             // lblTitulo
@@ -164,13 +168,43 @@
             this.lblIndicacion.TabIndex = 1;
             this.lblIndicacion.Text = "Ingresa con tu usuario de la clínica.";
             //
+            // lblRol
+            //
+            this.lblRol.AutoSize = true;
+            this.lblRol.BackColor = System.Drawing.Color.Transparent;
+            this.lblRol.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblRol.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            this.lblRol.Location = new System.Drawing.Point(28, 96);
+            this.lblRol.Name = "lblRol";
+            this.lblRol.Size = new System.Drawing.Size(34, 15);
+            this.lblRol.TabIndex = 7;
+            this.lblRol.Text = "Rol *";
+            //
+            // cboRol
+            //
+            this.cboRol.BackColor = System.Drawing.Color.Transparent;
+            this.cboRol.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(202)))), ((int)(((byte)(213)))), ((int)(((byte)(218)))));
+            this.cboRol.BorderRadius = 6;
+            this.cboRol.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.cboRol.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
+            this.cboRol.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboRol.FocusedColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(124)))), ((int)(((byte)(128)))));
+            this.cboRol.FocusedState.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(124)))), ((int)(((byte)(128)))));
+            this.cboRol.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.cboRol.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.cboRol.ItemHeight = 30;
+            this.cboRol.Location = new System.Drawing.Point(28, 116);
+            this.cboRol.Name = "cboRol";
+            this.cboRol.Size = new System.Drawing.Size(324, 36);
+            this.cboRol.TabIndex = 0;
+            //
             // lblUsuario
             //
             this.lblUsuario.AutoSize = true;
             this.lblUsuario.BackColor = System.Drawing.Color.Transparent;
             this.lblUsuario.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.lblUsuario.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
-            this.lblUsuario.Location = new System.Drawing.Point(28, 96);
+            this.lblUsuario.Location = new System.Drawing.Point(28, 164);
             this.lblUsuario.Name = "lblUsuario";
             this.lblUsuario.Size = new System.Drawing.Size(58, 15);
             this.lblUsuario.TabIndex = 2;
@@ -181,12 +215,12 @@
             this.txtUsuario.Cursor = System.Windows.Forms.Cursors.IBeam;
             this.txtUsuario.DefaultText = "";
             this.txtUsuario.Font = new System.Drawing.Font("Segoe UI", 9.75F);
-            this.txtUsuario.Location = new System.Drawing.Point(28, 116);
+            this.txtUsuario.Location = new System.Drawing.Point(28, 184);
             this.txtUsuario.Name = "txtUsuario";
-            this.txtUsuario.PlaceholderText = "Ej.: rtorres";
+            this.txtUsuario.PlaceholderText = "Ej.: Jesus";
             this.txtUsuario.SelectedText = "";
             this.txtUsuario.Size = new System.Drawing.Size(324, 36);
-            this.txtUsuario.TabIndex = 0;
+            this.txtUsuario.TabIndex = 1;
             this.txtUsuario.KeyDown += new System.Windows.Forms.KeyEventHandler(this.txtCampo_KeyDown);
             //
             // lblContrasenia
@@ -195,7 +229,7 @@
             this.lblContrasenia.BackColor = System.Drawing.Color.Transparent;
             this.lblContrasenia.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.lblContrasenia.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
-            this.lblContrasenia.Location = new System.Drawing.Point(28, 164);
+            this.lblContrasenia.Location = new System.Drawing.Point(28, 232);
             this.lblContrasenia.Name = "lblContrasenia";
             this.lblContrasenia.Size = new System.Drawing.Size(75, 15);
             this.lblContrasenia.TabIndex = 3;
@@ -206,12 +240,12 @@
             this.txtContrasenia.Cursor = System.Windows.Forms.Cursors.IBeam;
             this.txtContrasenia.DefaultText = "";
             this.txtContrasenia.Font = new System.Drawing.Font("Segoe UI", 9.75F);
-            this.txtContrasenia.Location = new System.Drawing.Point(28, 184);
+            this.txtContrasenia.Location = new System.Drawing.Point(28, 252);
             this.txtContrasenia.Name = "txtContrasenia";
             this.txtContrasenia.PlaceholderText = "Ingrese su contraseña";
             this.txtContrasenia.SelectedText = "";
             this.txtContrasenia.Size = new System.Drawing.Size(234, 36);
-            this.txtContrasenia.TabIndex = 1;
+            this.txtContrasenia.TabIndex = 2;
             this.txtContrasenia.UseSystemPasswordChar = true;
             this.txtContrasenia.KeyDown += new System.Windows.Forms.KeyEventHandler(this.txtCampo_KeyDown);
             //
@@ -225,7 +259,7 @@
             this.btnMostrar.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.btnMostrar.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(100)))), ((int)(((byte)(104)))));
             this.btnMostrar.HoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(240)))), ((int)(((byte)(247)))), ((int)(((byte)(247)))));
-            this.btnMostrar.Location = new System.Drawing.Point(268, 184);
+            this.btnMostrar.Location = new System.Drawing.Point(268, 252);
             this.btnMostrar.Name = "btnMostrar";
             this.btnMostrar.Size = new System.Drawing.Size(84, 36);
             this.btnMostrar.TabIndex = 4;
@@ -241,7 +275,7 @@
             this.pnlError.BorderThickness = 1;
             this.pnlError.Controls.Add(this.lblError);
             this.pnlError.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(252)))), ((int)(((byte)(235)))), ((int)(((byte)(235)))));
-            this.pnlError.Location = new System.Drawing.Point(28, 232);
+            this.pnlError.Location = new System.Drawing.Point(28, 300);
             this.pnlError.Name = "pnlError";
             this.pnlError.Size = new System.Drawing.Size(324, 36);
             this.pnlError.TabIndex = 5;
@@ -267,10 +301,10 @@
             this.btnIngresar.Font = new System.Drawing.Font("Segoe UI Semibold", 10.5F, System.Drawing.FontStyle.Bold);
             this.btnIngresar.ForeColor = System.Drawing.Color.White;
             this.btnIngresar.HoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(100)))), ((int)(((byte)(104)))));
-            this.btnIngresar.Location = new System.Drawing.Point(28, 280);
+            this.btnIngresar.Location = new System.Drawing.Point(28, 348);
             this.btnIngresar.Name = "btnIngresar";
             this.btnIngresar.Size = new System.Drawing.Size(324, 40);
-            this.btnIngresar.TabIndex = 2;
+            this.btnIngresar.TabIndex = 3;
             this.btnIngresar.Text = "Ingresar";
             this.btnIngresar.Click += new System.EventHandler(this.btnIngresar_Click);
             //
@@ -284,10 +318,10 @@
             this.btnSalir.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.btnSalir.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
             this.btnSalir.HoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(240)))), ((int)(((byte)(247)))), ((int)(((byte)(247)))));
-            this.btnSalir.Location = new System.Drawing.Point(28, 328);
+            this.btnSalir.Location = new System.Drawing.Point(28, 396);
             this.btnSalir.Name = "btnSalir";
             this.btnSalir.Size = new System.Drawing.Size(324, 36);
-            this.btnSalir.TabIndex = 3;
+            this.btnSalir.TabIndex = 4;
             this.btnSalir.Text = "Salir";
             this.btnSalir.Click += new System.EventHandler(this.btnSalir_Click);
             //
@@ -296,11 +330,11 @@
             this.lblUsuariosPrueba.BackColor = System.Drawing.Color.Transparent;
             this.lblUsuariosPrueba.Font = new System.Drawing.Font("Segoe UI", 8.25F);
             this.lblUsuariosPrueba.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
-            this.lblUsuariosPrueba.Location = new System.Drawing.Point(28, 378);
+            this.lblUsuariosPrueba.Location = new System.Drawing.Point(28, 446);
             this.lblUsuariosPrueba.Name = "lblUsuariosPrueba";
             this.lblUsuariosPrueba.Size = new System.Drawing.Size(324, 36);
-            this.lblUsuariosPrueba.TabIndex = 6;
-            this.lblUsuariosPrueba.Text = "Ingrese con su usuario y contraseña del sistema.";
+            this.lblUsuariosPrueba.TabIndex = 8;
+            this.lblUsuariosPrueba.Text = "Elija su rol e ingrese con su usuario y contraseña del sistema.";
             //
             // frmLogin
             //
@@ -339,6 +373,8 @@
         private Guna.UI2.WinForms.Guna2Panel pnlTarjeta;
         private System.Windows.Forms.Label lblTitulo;
         private System.Windows.Forms.Label lblIndicacion;
+        private System.Windows.Forms.Label lblRol;
+        private Guna.UI2.WinForms.Guna2ComboBox cboRol;
         private System.Windows.Forms.Label lblUsuario;
         private Guna.UI2.WinForms.Guna2TextBox txtUsuario;
         private System.Windows.Forms.Label lblContrasenia;

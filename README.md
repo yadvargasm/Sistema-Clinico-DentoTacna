@@ -14,14 +14,24 @@ El script está en `PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA/BaseDatos/DentoTac
 > ⚠️ **Datos falsos, solo para desarrollo y pruebas.** Cambien estas claves (Mantenimiento › Usuarios)
 > antes de usar la base con datos reales o publicarla en Azure.
 
-| Usuario | Nombre | Rol | Clave |
-|---|---|---|---|
-| `admin` | Administrador del sistema | Administrador | `Admin123*` |
-| `Jesus` | Jesús | Administrador | `admin123` |
-| `Yadhira` | Yadhira | Administrador | `yadhira123` |
-| `Gustavo` | Gustavo | Administrador | `gustavo123` |
+Una cuenta por rol:
 
-El nombre de usuario no distingue mayúsculas (`gustavo` también entra); la clave sí.
+| Rol (elegir en el login) | Usuario | Clave |
+|---|---|---|
+| Administrador | `Jesus` | `jesus123` |
+| Recepcionista | `Yadhira` | `yadhira123` |
+| Odontólogo | `Gustavo` | `gustavo123` |
+
+### Cómo se valida el ingreso
+
+El login tiene **dos validaciones**:
+
+1. **Rol:** se elige en el combo y debe ser el rol de la cuenta (`USP_AccesoBuscar` solo devuelve la cuenta si coincide).
+   Por ejemplo, `Yadhira` eligiendo "Administrador" no entra.
+2. **Credenciales:** el usuario debe existir y estar activo, y la clave debe coincidir con su hash en la base.
+
+Si falla cualquiera de las dos, el mensaje es el mismo ("Rol, usuario o contraseña incorrectos") para no revelar
+qué cuentas existen. El nombre de usuario no distingue mayúsculas (`gustavo` también entra); la clave sí.
 
 ### Cómo se guardan las claves
 
@@ -45,7 +55,8 @@ El nombre de usuario no distingue mayúsculas (`gustavo` también entra); la cla
 | Asistente IA | ✔ | — | ✔ |
 | Mantenimiento (odontólogos, tratamientos, usuarios) | ✔ | — | — |
 
-Las cuentas de prueba son todas de Administrador. Para probar los otros roles, creen una cuenta de
-Recepcionista o de Odontólogo en Mantenimiento › Usuarios (la de Odontólogo necesita un odontólogo activo vinculado).
+Como el Administrador ya ve todos los módulos, cada persona tiene una sola cuenta y un solo rol.
+La cuenta de Odontólogo está vinculada al odontólogo de ejemplo "Gustavo Por completar" (completar sus datos en
+Mantenimiento). Se pueden crear más cuentas en Mantenimiento › Usuarios.
 
 Más detalle en `PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA/Docs/LOGIN_ROLES.md`.

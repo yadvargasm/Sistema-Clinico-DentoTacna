@@ -28,8 +28,12 @@ Tratamiento (devuelven `DataTable` y quitan campos que usan Citas y Pacientes), 
 - **Hash:** PBKDF2-HMAC-SHA256, 600 000 iteraciones, sal aleatoria de 16 bytes por cuenta, 32 bytes de hash.
   Se compara en tiempo constante. Lo calcula `clsAcceso_N`; la BD solo guarda `Sal`, `ClaveHash` e `IteracionesClave`.
 - **Columna nueva:** `Usuario.IteracionesClave` (NULL = clave antigua o pendiente → esa cuenta no puede ingresar).
-- **Ingreso:** `USP_AccesoBuscar` (usuario activo, sin distinguir mayúsculas; un odontólogo solo entra si su
-  odontólogo vinculado está activo) y `USP_AccesoRegistrar` (guarda `UltimoAcceso`).
+- **Ingreso con dos validaciones** (como el login de `main`, pero el combo sí se valida):
+  1. **Rol:** el login tiene el combo Rol (cargado con `USP_ListarRoles`). `USP_AccesoBuscar(@NombreUsuario, @IdRol)`
+     solo devuelve la cuenta si su rol es el elegido, y `clsAcceso_N.Validar` lo vuelve a comprobar.
+  2. **Credenciales:** usuario activo (sin distinguir mayúsculas; un odontólogo solo entra si su odontólogo vinculado
+     está activo) y clave igual al hash. `USP_AccesoRegistrar` guarda `UltimoAcceso`.
+  Si falla cualquiera, el mensaje es el mismo: "Rol, usuario o contraseña incorrectos".
 - **Administración de cuentas (solo Administrador, la BD lo vuelve a verificar):** `USP_UsuariosParaAdministrar`,
   `USP_GuardarUsuario`, `USP_CambiarEstadoAdministrativo`. Las usa la pestaña Usuarios de Mantenimiento.
 - **Contraseña mínima: 8 caracteres** (`clsAcceso_N.ClaveMinima`), al crear una cuenta o cambiar su clave.
@@ -70,19 +74,19 @@ citas, pacientes, atenciones y filas del plan; el Asistente IA guarda su histori
 
 ## Cuentas iniciales
 
-| Usuario | Rol | Clave |
+Una cuenta por rol (el Administrador ya ve todos los módulos, así que no tiene sentido darle dos roles a una persona):
+
+| Rol | Usuario | Clave |
 |---|---|---|
-| `admin` | Administrador | `Admin123*` |
-| `Jesus` | Administrador | `admin123` |
-| `Yadhira` | Administrador | `yadhira123` |
-| `Gustavo` | Administrador | `gustavo123` |
+| Administrador | `Jesus` | `jesus123` |
+| Recepcionista | `Yadhira` | `yadhira123` |
+| Odontólogo | `Gustavo` | `gustavo123` |
 
 Son datos **falsos, de prueba** (también están en el README): cámbienlos en Mantenimiento › Usuarios antes de usar
-la base con datos reales o en Azure. El 01/12/2026 Yadhira y Gustavo pasaron de Recepcionista y Odontólogo a
-Administrador, con claves y sales nuevas. Para probar los otros roles, crear una cuenta en Mantenimiento › Usuarios.
+la base con datos reales o en Azure. La cuenta `admin` se eliminó del script.
 
-El script también crea un odontólogo de ejemplo ("Gustavo Por completar", COP `SIN-COP-G`) para poder agendar
-citas en una base nueva; ya no está vinculado a ninguna cuenta.
+La cuenta de Odontólogo está vinculada al odontólogo de ejemplo que crea el script ("Gustavo Por completar",
+COP `SIN-COP-G`); completar sus datos en Mantenimiento.
 
 ## Qué tiene que hacer cada integrante
 
@@ -93,9 +97,9 @@ los procedimientos de acceso están en la sección 11 y las cuentas en la secci�
 1. Borrar la base anterior y crearla vacía: `DROP DATABASE DentoTacnaDB; CREATE DATABASE DentoTacnaDB;`
    (los datos de prueba que tenían se pierden).
 2. Seleccionarla y ejecutar el script completo (SSMS con F5, o `sqlcmd -I -f 65001 -d DentoTacnaDB -i DentoTacnaDB.sql`).
-3. Ingresar con `admin` / `Admin123*`.
+3. Ingresar eligiendo el rol, por ejemplo Administrador · `Jesus` / `jesus123`.
 
-Sin la base nueva el login responde "Usuario o contraseña incorrectos".
+Sin la base nueva el login responde "Rol, usuario o contraseña incorrectos" (o que no se pudo conectar).
 
 ## Pruebas (01/12/2026, LocalDB, base temporal que luego se borró)
 
@@ -113,6 +117,10 @@ Sin la base nueva el login responde "Usuario o contraseña incorrectos".
   crea 26 tablas, 6 vistas, 57 procedimientos, 1 función y las 4 cuentas. Con el código C# real: login de `admin`,
   clave errónea rechazada, lista de usuarios, indicadores del panel, catálogos, registro de un paciente (HC-00001)
   y de una cita.
+- Login con combo Rol (base temporal con el script final, sin errores): cada cuenta entra **solo** con su rol
+  (Jesus→Administrador, Yadhira→Recepcionista, Gustavo→Odontólogo; las otras 6 combinaciones se rechazan);
+  la clave antigua de Jesús (`admin123`), una clave errónea y la cuenta `admin` eliminada se rechazan.
+  `frmLogin` real cargó el combo con los 3 roles de la BD. Los 58 procedimientos del script se usan desde C#.
 - No se probó haciendo clic dentro de la app (Ingresar, menú por rol, botones de la pestaña Usuarios).
 
 ## Pendientes
@@ -120,6 +128,7 @@ Sin la base nueva el login responde "Usuario o contraseña incorrectos".
 - [x] Pestaña Usuarios de Mantenimiento conectada a `clsAcceso_N`.
 - [x] Contraseña de mínimo 8 caracteres al crear o cambiar una clave.
 - [ ] Sacar la cadena de conexión del repositorio (archivo aparte ignorado por git).
-- [ ] Subir la base a Azure SQL y cambiar la clave de `admin`.
+- [x] Login con combo Rol y doble validación (rol + credenciales).
+- [ ] Subir la base a Azure SQL y cambiar las claves de prueba.
 - [ ] Probar el login y el menú por rol dentro de la app con las tres cuentas.
 - [ ] Usar el odontólogo de la sesión en la anamnesis (`IdOdontologoAnamnesis`) cuando el rol sea Odontólogo.
