@@ -72,13 +72,17 @@ citas, pacientes, atenciones y filas del plan; el Asistente IA guarda su histori
 
 | Usuario | Rol | Clave |
 |---|---|---|
-| `admin` | Administrador | `Admin123*` (**solo desarrollo**; cámbienla antes de usar Azure) |
-| `Jesus` | Administrador | la de Jesús (pedírsela) |
-| `Yadhira` | Recepcionista | la de Jesús (pedírsela) |
-| `Gustavo` | Odontólogo | la de Jesús (pedírsela) |
+| `admin` | Administrador | `Admin123*` |
+| `Jesus` | Administrador | `admin123` |
+| `Yadhira` | Administrador | `yadhira123` |
+| `Gustavo` | Administrador | `gustavo123` |
 
-Si no existe un odontólogo llamado Gustavo, el script crea uno ("Gustavo Por completar", COP `SIN-COP-G`)
-para vincular la cuenta: hay que completar sus datos en Mantenimiento.
+Son datos **falsos, de prueba** (también están en el README): cámbienlos en Mantenimiento › Usuarios antes de usar
+la base con datos reales o en Azure. El 01/12/2026 Yadhira y Gustavo pasaron de Recepcionista y Odontólogo a
+Administrador, con claves y sales nuevas. Para probar los otros roles, crear una cuenta en Mantenimiento › Usuarios.
+
+El script también crea un odontólogo de ejemplo ("Gustavo Por completar", COP `SIN-COP-G`) para poder agendar
+citas en una base nueva; ya no está vinculado a ninguna cuenta.
 
 ## Qué tiene que hacer cada integrante
 

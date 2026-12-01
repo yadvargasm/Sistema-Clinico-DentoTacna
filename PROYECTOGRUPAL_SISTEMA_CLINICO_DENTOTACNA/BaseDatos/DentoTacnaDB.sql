@@ -17,7 +17,8 @@
    - El script crea las tablas desde cero: ejecútelo en una base VACÍA.
      Si ya tenía una DentoTacnaDB de una versión anterior, bórrela y créela
      de nuevo antes de ejecutarlo (sus datos de prueba se pierden).
-   - Al terminar puede ingresar con  admin / Admin123*  (solo desarrollo).
+   - Al terminar puede ingresar con  admin / Admin123*  (solo desarrollo;
+     las demás cuentas de prueba están en la sección 12, Datos iniciales).
 
    ORGANIZACIÓN
    1.  Catálogos      -> listas fijas (roles, estados, métodos de pago...).
@@ -1870,21 +1871,21 @@ INSERT INTO dbo.Tratamiento (Nombre, Descripcion, Precio, DuracionMin) VALUES
 GO
 
 -- Cuentas iniciales (PBKDF2-HMAC-SHA256, 600 000 iteraciones, sal distinta por cuenta).
---   admin   (Administrador)  clave de DESARROLLO: Admin123*  -> cámbienla antes de usar la base en serio.
---   Jesus   (Administrador), Yadhira (Recepcionista), Gustavo (Odontólogo): claves de Jesús, pedírselas.
--- La cuenta de Odontólogo necesita un odontólogo activo vinculado: se crea "Gustavo Por completar"
--- (completar sus datos en Mantenimiento).
-DECLARE @IdGustavo INT;
+-- Claves de PRUEBA (datos falsos; la lista completa está en el README del repositorio):
+--   admin   (Administrador)   Admin123*
+--   Jesus   (Administrador)   admin123
+--   Yadhira (Administrador)   yadhira123
+--   Gustavo (Administrador)   gustavo123
+-- Odontólogo de ejemplo para poder agendar citas en una base nueva (completar sus datos en Mantenimiento).
 INSERT INTO dbo.Odontologo (Nombres, Apellidos, NumeroCOP, IdEspecialidad, Activo)
 VALUES (N'Gustavo', N'Por completar', 'SIN-COP-G',
         (SELECT TOP (1) IdEspecialidad FROM dbo.Especialidad ORDER BY IdEspecialidad), 1);
-SET @IdGustavo = CONVERT(INT, SCOPE_IDENTITY());
 
 INSERT INTO dbo.Usuario (NombreUsuario, NombreCompleto, IdRol, IdOdontologo, Sal, ClaveHash, IteracionesClave) VALUES
-    (N'admin',   N'Administrador del sistema', 1, NULL,       0xEDCD363A3269A6D209160BFE34FF3F11, 0x4DB7E7487CC18616D824BE00016CE21B7FDDFEB5771BEB69073B5BD094D3120A, 600000),
-    (N'Jesus',   N'Jesús',                     1, NULL,       0x3D847987FBB76C5443D549FF77E1A847, 0x779D6840436EBAF89499B4953D1CCC4A2374D868F337FC216211BB8FBD241BE4, 600000),
-    (N'Yadhira', N'Yadhira',                   2, NULL,       0xCBF44F5B8E5EB62AB836C016F7912C27, 0x0B8185BBD15E3E8193205A6873FC8B3B7951DAD64E3AE8DF8C210D4C516C6063, 600000),
-    (N'Gustavo', N'Gustavo',                   3, @IdGustavo, 0xA711398F760E4D2AA45BFEDF874A0791, 0xBA8419D667B9C7A1145B9131D51FD438DF0BA388AF88856314029BF7FCC4F9E7, 600000);
+    (N'admin',   N'Administrador del sistema', 1, NULL, 0xEDCD363A3269A6D209160BFE34FF3F11, 0x4DB7E7487CC18616D824BE00016CE21B7FDDFEB5771BEB69073B5BD094D3120A, 600000),
+    (N'Jesus',   N'Jesús',                     1, NULL, 0x3D847987FBB76C5443D549FF77E1A847, 0x779D6840436EBAF89499B4953D1CCC4A2374D868F337FC216211BB8FBD241BE4, 600000),
+    (N'Yadhira', N'Yadhira',                   1, NULL, 0xEC878D2B4F5341E273D9B356E2ECE19D, 0xCC6F11EDF8F389E080E2F8ED8D49D54CAB84AECE4BDEC7EF193C67995CC2AA9A, 600000),
+    (N'Gustavo', N'Gustavo',                   1, NULL, 0x15ABA06339F38471D43DE6F28E7DB647, 0x4BA085D61C54AEBAE0346589234C9C5D445704B88B82DD116BF000C85EE60986, 600000);
 GO
 
 /* =====================================================================
