@@ -21,9 +21,149 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private int idOdontologo = -1;
         private int idTratamiento = -1;
-        public frmMantenimiento()
+        private int? idUsuario;
+        private readonly SesionUsuario sesion;
+        private readonly clsAcceso_N acceso = new clsAcceso_N();
+
+        public frmMantenimiento(SesionUsuario sesion)
         {
+            if (sesion == null || sesion.Rol != RolUsuario.Administrador)
+                throw new UnauthorizedAccessException("Mantenimiento está reservado al administrador.");
+            this.sesion = sesion;
             InitializeComponent();
+        }
+
+        private void dgvUsuarios_CurrentCellChanged(object sender, EventArgs e)
+        {
+            var fila = dgvUsuarios.CurrentRow?.DataBoundItem as DataRowView;
+            MostrarEstadoBoton(dgvUsuarios, btnEstadoUsuario);
+            btnActualizarUsuario.Enabled = fila != null;
+            btnGuardarUsuario.Enabled = fila == null;
+            idUsuario = fila == null ? (int?)null : (int)fila["IdUsuario"];
+            if (fila == null) return;
+
+            txtUsuario.Text = (string)fila["Usuario"];
+            txtNombreCompleto.Text = (string)fila["Nombre"];
+            txtContrasena.Clear();
+            cmbRol.SelectedIndex = (byte)fila["IdRol"] - 1;
+            cmbOdontologo.SelectedIndex = -1;
+            if (fila["IdOdontologo"] != DBNull.Value)
+                cmbOdontologo.SelectedValue = (int)fila["IdOdontologo"];
+        }
+
+        private static void MostrarEstadoBoton(DataGridView tabla, Guna.UI2.WinForms.Guna2Button boton)
+        {
+            var fila = tabla.CurrentRow?.DataBoundItem as DataRowView;
+            boton.Enabled = fila != null;
+            boton.Text = fila == null ? "Estado" : (bool)fila["Activo"] ? "Desactivar" : "Activar";
+            boton.ForeColor = fila != null && !(bool)fila["Activo"] ? Color.SeaGreen : Color.Firebrick;
+        }
+
+        private void dgvOdontologos_CurrentCellChanged(object sender, EventArgs e)
+        {
+            MostrarEstadoBoton(dgvOdontologos, btnEliminarOdontologo);
+        }
+
+        private void dgvTratamientos_CurrentCellChanged(object sender, EventArgs e)
+        {
+            MostrarEstadoBoton(dgvTratamientos, btnEliminarTratamiento);
+        }
+
+        private void ListarUsuarios()
+        {
+            dgvUsuarios.DataSource = acceso.ListarUsuarios(sesion);
+            foreach (string columna in new[] { "IdUsuario", "IdRol", "IdOdontologo" })
+                dgvUsuarios.Columns[columna].Visible = false;
+            LimpiarUsuario();
+        }
+
+        private void LimpiarUsuario()
+        {
+            dgvUsuarios.CurrentCell = null;
+            dgvUsuarios.ClearSelection();
+            idUsuario = null;
+            txtNombreCompleto.Clear();
+            txtUsuario.Clear();
+            txtContrasena.Clear();
+            cmbRol.SelectedIndex = -1;
+            cmbOdontologo.SelectedIndex = -1;
+            cmbOdontologo.Enabled = false;
+            btnGuardarUsuario.Enabled = true;
+            btnActualizarUsuario.Enabled = false;
+            MostrarEstadoBoton(dgvUsuarios, btnEstadoUsuario);
+        }
+
+        private void btnLimpiarUsuario_Click(object sender, EventArgs e)
+        {
+            LimpiarUsuario();
+        }
+
+        private void btnGuardarUsuario_Click(object sender, EventArgs e)
+        {
+            GuardarUsuario(null);
+        }
+
+        private void btnActualizarUsuario_Click(object sender, EventArgs e)
+        {
+            if (idUsuario.HasValue) GuardarUsuario(idUsuario);
+        }
+
+        private void btnEstadoUsuario_Click(object sender, EventArgs e)
+        {
+            CambiarEstado(dgvUsuarios, "IdUsuario", RegistroAdministrativo.Usuario, "la cuenta", ListarUsuarios);
+        }
+
+        private void cmbRol_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            cmbOdontologo.Enabled = cmbRol.SelectedIndex == (int)RolUsuario.Odontologo - 1;
+            if (!cmbOdontologo.Enabled) cmbOdontologo.SelectedIndex = -1;
+        }
+
+        private void GuardarUsuario(int? registro)
+        {
+            if (cmbRol.SelectedIndex < 0)
+            {
+                MessageBox.Show(this, "Selecciona un rol.", "DentoTacna");
+                return;
+            }
+            var rolUsuario = (RolUsuario)(cmbRol.SelectedIndex + 1);
+            int? odontologo = cmbOdontologo.SelectedValue as int?;
+            try
+            {
+                acceso.GuardarUsuario(sesion, registro, txtUsuario.Text.Trim(), txtNombreCompleto.Text.Trim(),
+                    rolUsuario, odontologo, txtContrasena.Text);
+                ListarUsuarios();
+                MessageBox.Show(this, "Usuario guardado.", "DentoTacna");
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(this, ex.Message, "DentoTacna");
+            }
+            catch (System.Data.SqlClient.SqlException ex)
+            {
+                MessageBox.Show(this, ex.Number == 51011 ? ex.Message : "No se pudo guardar el usuario.", "DentoTacna");
+            }
+        }
+
+        private void CambiarEstado(DataGridView tabla, string columnaId, RegistroAdministrativo entidad, string etiqueta, Action recargar)
+        {
+            var fila = tabla.CurrentRow?.DataBoundItem as DataRowView;
+            if (fila == null) return;
+            bool activar = !(bool)fila["Activo"];
+            string operacion = activar ? "activar" : "desactivar";
+            if (MessageBox.Show(this, "¿Quieres " + operacion + " " + etiqueta + "?", "Confirmar",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            try
+            {
+                acceso.CambiarEstado(sesion, entidad, (int)fila[columnaId], activar);
+                recargar();
+            }
+            catch (System.Data.SqlClient.SqlException ex)
+            {
+                MessageBox.Show(this, ex.Number >= 51001 && ex.Number <= 51005 ? ex.Message : "No se pudo cambiar el estado.",
+                    "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
         private void mtdListarOdontologos()
         {
@@ -32,6 +172,12 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
             dgvOdontologos.ClearSelection();
             dgvOdontologos.CurrentCell = null;
+            var odontologos = ((DataTable)dgvOdontologos.DataSource).Copy();
+            odontologos.Columns.Add("NombreVisible", typeof(string), "Nombres + ' ' + Apellidos");
+            cmbOdontologo.DisplayMember = "NombreVisible";
+            cmbOdontologo.ValueMember = "IdOdontologo";
+            cmbOdontologo.DataSource = odontologos;
+            cmbOdontologo.SelectedIndex = -1;
         }
         private void mtdListarTratamientos()
         {
@@ -211,36 +357,11 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnEliminarOdontologo_Click(object sender, EventArgs e)
         {
-            if (idOdontologo == -1)
+            CambiarEstado(dgvOdontologos, "IdOdontologo", RegistroAdministrativo.Odontologo, "al odontólogo", () =>
             {
-                MessageBox.Show(
-                    "Seleccione un odontólogo para eliminar.");
-                return;
-            }
-
-            DialogResult respuesta = MessageBox.Show(
-                "¿Está seguro de eliminar este odontólogo?",
-                "Confirmar",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-
-            if (respuesta != DialogResult.Yes)
-                return;
-
-            try
-            {
-                objOdontologo.mtdEliminarOdontologo(idOdontologo);
-
-                MessageBox.Show(
-                    "Operación realizada correctamente.");
-
                 mtdListarOdontologos();
                 mtdLimpiarOdontologo();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message);
-            }
+            });
         }
 
         private void dgvOdontologos_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -405,36 +526,11 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnEliminarTratamiento_Click(object sender, EventArgs e)
         {
-            if (idTratamiento == -1)
+            CambiarEstado(dgvTratamientos, "IdTratamiento", RegistroAdministrativo.Tratamiento, "el tratamiento", () =>
             {
-                MessageBox.Show(
-                    "Seleccione un tratamiento para eliminar.");
-                return;
-            }
-
-            DialogResult respuesta = MessageBox.Show(
-                "¿Está seguro de eliminar este tratamiento?",
-                "Confirmar",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-
-            if (respuesta != DialogResult.Yes)
-                return;
-
-            try
-            {
-                objTratamiento.mtdEliminarTratamiento(idTratamiento);
-
-                MessageBox.Show(
-                    "Operación realizada correctamente.");
-
                 mtdListarTratamientos();
                 mtdLimpiarTratamiento();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message);
-            }
+            });
         }
 
         private void dgvTratamientos_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -482,11 +578,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void frmMantenimiento_Load(object sender, EventArgs e)
         {
+            cmbRol.Items.AddRange(new[] { "Administrador", "Recepcionista", "Odontólogo" });
             mtdListarEspecialidades();
             mtdListarOdontologos();
             mtdLimpiarOdontologo();
             mtdLimpiarTratamiento();
             mtdListarTratamientos();
+            ListarUsuarios();
             dgvOdontologos.Columns["IdOdontologo"].Visible = false;
             dgvOdontologos.Columns["IdEspecialidad"].Visible = false;
             dgvTratamientos.Columns["IdTratamiento"].Visible = false;

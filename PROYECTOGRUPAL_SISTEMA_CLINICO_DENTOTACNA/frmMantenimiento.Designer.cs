@@ -28,10 +28,13 @@
         /// </summary>
         private void InitializeComponent()
         {
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle11 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle12 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle13 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle14 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle6 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle7 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle8 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle9 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle10 = new System.Windows.Forms.DataGridViewCellStyle();
@@ -60,6 +63,7 @@
             this.tabTratamientos = new System.Windows.Forms.TabPage();
             this.dgvTratamientos = new Guna.UI2.WinForms.Guna2DataGridView();
             this.pnlDatosTratamiento = new Guna.UI2.WinForms.Guna2Panel();
+            this.nudDuracion = new System.Windows.Forms.NumericUpDown();
             this.btnLimpiarDatTrat = new Guna.UI2.WinForms.Guna2Button();
             this.btnActualizarTratamiento = new Guna.UI2.WinForms.Guna2Button();
             this.btnGuardarTratamiento = new Guna.UI2.WinForms.Guna2Button();
@@ -72,7 +76,24 @@
             this.txtNombreTratamiento = new Guna.UI2.WinForms.Guna2TextBox();
             this.lblNombreTratamiento = new System.Windows.Forms.Label();
             this.lblDatosTratamiento = new System.Windows.Forms.Label();
-            this.nudDuracion = new System.Windows.Forms.NumericUpDown();
+            this.tabPage1 = new System.Windows.Forms.TabPage();
+            this.pnlDatosUsuario = new Guna.UI2.WinForms.Guna2Panel();
+            this.cmbOdontologo = new Guna.UI2.WinForms.Guna2ComboBox();
+            this.lblOdontologoVinculado = new System.Windows.Forms.Label();
+            this.txtContrasena = new Guna.UI2.WinForms.Guna2TextBox();
+            this.lblContrasena = new System.Windows.Forms.Label();
+            this.cmbRol = new Guna.UI2.WinForms.Guna2ComboBox();
+            this.lblRol = new System.Windows.Forms.Label();
+            this.txtUsuario = new Guna.UI2.WinForms.Guna2TextBox();
+            this.lblUsuario = new System.Windows.Forms.Label();
+            this.txtNombreCompleto = new Guna.UI2.WinForms.Guna2TextBox();
+            this.lblNombreCompleto = new System.Windows.Forms.Label();
+            this.lblDatosUsuario = new System.Windows.Forms.Label();
+            this.dgvUsuarios = new Guna.UI2.WinForms.Guna2DataGridView();
+            this.btnLimpiarUsuario = new Guna.UI2.WinForms.Guna2Button();
+            this.btnActualizarUsuario = new Guna.UI2.WinForms.Guna2Button();
+            this.btnGuardarUsuario = new Guna.UI2.WinForms.Guna2Button();
+            this.btnEstadoUsuario = new Guna.UI2.WinForms.Guna2Button();
             this.pnlEncabezado.SuspendLayout();
             this.tabMantenimiento.SuspendLayout();
             this.tabOdontologos.SuspendLayout();
@@ -82,6 +103,9 @@
             ((System.ComponentModel.ISupportInitialize)(this.dgvTratamientos)).BeginInit();
             this.pnlDatosTratamiento.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.nudDuracion)).BeginInit();
+            this.tabPage1.SuspendLayout();
+            this.pnlDatosUsuario.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.dgvUsuarios)).BeginInit();
             this.SuspendLayout();
             // 
             // pnlEncabezado
@@ -91,7 +115,7 @@
             this.pnlEncabezado.Dock = System.Windows.Forms.DockStyle.Top;
             this.pnlEncabezado.Location = new System.Drawing.Point(0, 0);
             this.pnlEncabezado.Name = "pnlEncabezado";
-            this.pnlEncabezado.Size = new System.Drawing.Size(1138, 80);
+            this.pnlEncabezado.Size = new System.Drawing.Size(1188, 80);
             this.pnlEncabezado.TabIndex = 0;
             // 
             // lblSubtitulo
@@ -125,11 +149,12 @@
             | System.Windows.Forms.AnchorStyles.Right)));
             this.tabMantenimiento.Controls.Add(this.tabOdontologos);
             this.tabMantenimiento.Controls.Add(this.tabTratamientos);
+            this.tabMantenimiento.Controls.Add(this.tabPage1);
             this.tabMantenimiento.ItemSize = new System.Drawing.Size(170, 38);
             this.tabMantenimiento.Location = new System.Drawing.Point(20, 80);
             this.tabMantenimiento.Name = "tabMantenimiento";
             this.tabMantenimiento.SelectedIndex = 0;
-            this.tabMantenimiento.Size = new System.Drawing.Size(1098, 556);
+            this.tabMantenimiento.Size = new System.Drawing.Size(1148, 736);
             this.tabMantenimiento.TabButtonHoverState.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(214)))), ((int)(((byte)(226)))), ((int)(((byte)(230)))));
             this.tabMantenimiento.TabButtonHoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(214)))), ((int)(((byte)(226)))), ((int)(((byte)(230)))));
             this.tabMantenimiento.TabButtonHoverState.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
@@ -158,7 +183,7 @@
             this.tabOdontologos.Location = new System.Drawing.Point(4, 42);
             this.tabOdontologos.Name = "tabOdontologos";
             this.tabOdontologos.Padding = new System.Windows.Forms.Padding(3);
-            this.tabOdontologos.Size = new System.Drawing.Size(1090, 510);
+            this.tabOdontologos.Size = new System.Drawing.Size(1140, 690);
             this.tabOdontologos.TabIndex = 0;
             this.tabOdontologos.Text = "Odontólogos";
             // 
@@ -167,47 +192,47 @@
             this.dgvOdontologos.AllowUserToAddRows = false;
             this.dgvOdontologos.AllowUserToDeleteRows = false;
             this.dgvOdontologos.AllowUserToResizeRows = false;
-            dataGridViewCellStyle11.BackColor = System.Drawing.Color.White;
-            dataGridViewCellStyle11.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            dataGridViewCellStyle11.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
-            dataGridViewCellStyle11.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            this.dgvOdontologos.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle11;
+            dataGridViewCellStyle1.BackColor = System.Drawing.Color.White;
+            dataGridViewCellStyle1.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle1.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
+            dataGridViewCellStyle1.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.dgvOdontologos.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
             this.dgvOdontologos.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            dataGridViewCellStyle12.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle12.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
-            dataGridViewCellStyle12.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle12.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
-            dataGridViewCellStyle12.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
-            dataGridViewCellStyle12.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
-            dataGridViewCellStyle12.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-            this.dgvOdontologos.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle12;
+            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle2.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
+            dataGridViewCellStyle2.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle2.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            dataGridViewCellStyle2.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
+            dataGridViewCellStyle2.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            dataGridViewCellStyle2.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dgvOdontologos.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle2;
             this.dgvOdontologos.ColumnHeadersHeight = 40;
-            dataGridViewCellStyle13.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle13.BackColor = System.Drawing.Color.White;
-            dataGridViewCellStyle13.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle13.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            dataGridViewCellStyle13.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
-            dataGridViewCellStyle13.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            dataGridViewCellStyle13.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
-            this.dgvOdontologos.DefaultCellStyle = dataGridViewCellStyle13;
+            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle3.BackColor = System.Drawing.Color.White;
+            dataGridViewCellStyle3.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle3.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle3.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
+            dataGridViewCellStyle3.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
+            this.dgvOdontologos.DefaultCellStyle = dataGridViewCellStyle3;
             this.dgvOdontologos.GridColor = System.Drawing.Color.FromArgb(((int)(((byte)(235)))), ((int)(((byte)(240)))), ((int)(((byte)(242)))));
             this.dgvOdontologos.Location = new System.Drawing.Point(408, 16);
             this.dgvOdontologos.MultiSelect = false;
             this.dgvOdontologos.Name = "dgvOdontologos";
             this.dgvOdontologos.ReadOnly = true;
-            dataGridViewCellStyle14.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle14.BackColor = System.Drawing.SystemColors.ControlLight;
-            dataGridViewCellStyle14.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle14.ForeColor = System.Drawing.SystemColors.WindowText;
-            dataGridViewCellStyle14.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-            dataGridViewCellStyle14.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
-            dataGridViewCellStyle14.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-            this.dgvOdontologos.RowHeadersDefaultCellStyle = dataGridViewCellStyle14;
+            dataGridViewCellStyle4.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle4.BackColor = System.Drawing.SystemColors.ControlLight;
+            dataGridViewCellStyle4.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle4.ForeColor = System.Drawing.SystemColors.WindowText;
+            dataGridViewCellStyle4.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle4.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle4.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dgvOdontologos.RowHeadersDefaultCellStyle = dataGridViewCellStyle4;
             this.dgvOdontologos.RowHeadersVisible = false;
             this.dgvOdontologos.RowTemplate.Height = 38;
-            this.dgvOdontologos.Size = new System.Drawing.Size(676, 478);
+            this.dgvOdontologos.Size = new System.Drawing.Size(726, 658);
             this.dgvOdontologos.TabIndex = 1;
             this.dgvOdontologos.ThemeStyle.AlternatingRowsStyle.BackColor = System.Drawing.Color.White;
             this.dgvOdontologos.ThemeStyle.AlternatingRowsStyle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
@@ -226,6 +251,7 @@
             this.dgvOdontologos.ThemeStyle.RowsStyle.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
             this.dgvOdontologos.ThemeStyle.RowsStyle.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
             this.dgvOdontologos.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvOdontologos_CellClick);
+            this.dgvOdontologos.CurrentCellChanged += new System.EventHandler(this.dgvOdontologos_CurrentCellChanged);
             // 
             // pnlDatosOdontologo
             // 
@@ -499,7 +525,7 @@
             this.tabTratamientos.Location = new System.Drawing.Point(4, 42);
             this.tabTratamientos.Name = "tabTratamientos";
             this.tabTratamientos.Padding = new System.Windows.Forms.Padding(3);
-            this.tabTratamientos.Size = new System.Drawing.Size(1090, 510);
+            this.tabTratamientos.Size = new System.Drawing.Size(1140, 690);
             this.tabTratamientos.TabIndex = 1;
             this.tabTratamientos.Text = "Tratamientos";
             // 
@@ -508,31 +534,31 @@
             this.dgvTratamientos.AllowUserToAddRows = false;
             this.dgvTratamientos.AllowUserToDeleteRows = false;
             this.dgvTratamientos.AllowUserToResizeRows = false;
-            dataGridViewCellStyle8.BackColor = System.Drawing.Color.White;
-            dataGridViewCellStyle8.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            dataGridViewCellStyle8.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
-            dataGridViewCellStyle8.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            this.dgvTratamientos.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle8;
+            dataGridViewCellStyle5.BackColor = System.Drawing.Color.White;
+            dataGridViewCellStyle5.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle5.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
+            dataGridViewCellStyle5.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.dgvTratamientos.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle5;
             this.dgvTratamientos.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            dataGridViewCellStyle9.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle9.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
-            dataGridViewCellStyle9.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle9.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
-            dataGridViewCellStyle9.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
-            dataGridViewCellStyle9.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
-            dataGridViewCellStyle9.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-            this.dgvTratamientos.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle9;
+            dataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle6.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
+            dataGridViewCellStyle6.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle6.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            dataGridViewCellStyle6.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
+            dataGridViewCellStyle6.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            dataGridViewCellStyle6.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dgvTratamientos.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle6;
             this.dgvTratamientos.ColumnHeadersHeight = 40;
-            dataGridViewCellStyle10.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle10.BackColor = System.Drawing.Color.White;
-            dataGridViewCellStyle10.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle10.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            dataGridViewCellStyle10.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
-            dataGridViewCellStyle10.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            dataGridViewCellStyle10.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
-            this.dgvTratamientos.DefaultCellStyle = dataGridViewCellStyle10;
+            dataGridViewCellStyle7.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle7.BackColor = System.Drawing.Color.White;
+            dataGridViewCellStyle7.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle7.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle7.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
+            dataGridViewCellStyle7.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle7.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
+            this.dgvTratamientos.DefaultCellStyle = dataGridViewCellStyle7;
             this.dgvTratamientos.GridColor = System.Drawing.Color.FromArgb(((int)(((byte)(235)))), ((int)(((byte)(240)))), ((int)(((byte)(242)))));
             this.dgvTratamientos.Location = new System.Drawing.Point(396, 16);
             this.dgvTratamientos.MultiSelect = false;
@@ -540,7 +566,7 @@
             this.dgvTratamientos.ReadOnly = true;
             this.dgvTratamientos.RowHeadersVisible = false;
             this.dgvTratamientos.RowTemplate.Height = 38;
-            this.dgvTratamientos.Size = new System.Drawing.Size(688, 475);
+            this.dgvTratamientos.Size = new System.Drawing.Size(738, 655);
             this.dgvTratamientos.TabIndex = 1;
             this.dgvTratamientos.ThemeStyle.AlternatingRowsStyle.BackColor = System.Drawing.Color.White;
             this.dgvTratamientos.ThemeStyle.AlternatingRowsStyle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
@@ -559,6 +585,7 @@
             this.dgvTratamientos.ThemeStyle.RowsStyle.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
             this.dgvTratamientos.ThemeStyle.RowsStyle.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
             this.dgvTratamientos.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvTratamientos_CellClick);
+            this.dgvTratamientos.CurrentCellChanged += new System.EventHandler(this.dgvTratamientos_CurrentCellChanged);
             // 
             // pnlDatosTratamiento
             // 
@@ -582,6 +609,30 @@
             this.pnlDatosTratamiento.Name = "pnlDatosTratamiento";
             this.pnlDatosTratamiento.Size = new System.Drawing.Size(380, 416);
             this.pnlDatosTratamiento.TabIndex = 0;
+            // 
+            // nudDuracion
+            // 
+            this.nudDuracion.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.nudDuracion.Location = new System.Drawing.Point(211, 143);
+            this.nudDuracion.Maximum = new decimal(new int[] {
+            500,
+            0,
+            0,
+            0});
+            this.nudDuracion.Minimum = new decimal(new int[] {
+            30,
+            0,
+            0,
+            0});
+            this.nudDuracion.Name = "nudDuracion";
+            this.nudDuracion.ReadOnly = true;
+            this.nudDuracion.Size = new System.Drawing.Size(143, 29);
+            this.nudDuracion.TabIndex = 21;
+            this.nudDuracion.Value = new decimal(new int[] {
+            30,
+            0,
+            0,
+            0});
             // 
             // btnLimpiarDatTrat
             // 
@@ -773,36 +824,317 @@
             this.lblDatosTratamiento.TabIndex = 0;
             this.lblDatosTratamiento.Text = "Datos del tratamiento";
             // 
-            // nudDuracion
+            // tabPage1
             // 
-            this.nudDuracion.Font = new System.Drawing.Font("Segoe UI", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.nudDuracion.Location = new System.Drawing.Point(211, 143);
-            this.nudDuracion.Maximum = new decimal(new int[] {
-            500,
-            0,
-            0,
-            0});
-            this.nudDuracion.Minimum = new decimal(new int[] {
-            30,
-            0,
-            0,
-            0});
-            this.nudDuracion.Name = "nudDuracion";
-            this.nudDuracion.ReadOnly = true;
-            this.nudDuracion.Size = new System.Drawing.Size(143, 29);
-            this.nudDuracion.TabIndex = 21;
-            this.nudDuracion.Value = new decimal(new int[] {
-            30,
-            0,
-            0,
-            0});
+            this.tabPage1.Controls.Add(this.dgvUsuarios);
+            this.tabPage1.Controls.Add(this.pnlDatosUsuario);
+            this.tabPage1.Location = new System.Drawing.Point(4, 42);
+            this.tabPage1.Name = "tabPage1";
+            this.tabPage1.Padding = new System.Windows.Forms.Padding(3);
+            this.tabPage1.Size = new System.Drawing.Size(1140, 690);
+            this.tabPage1.TabIndex = 2;
+            this.tabPage1.Text = "Usuarios";
+            this.tabPage1.UseVisualStyleBackColor = true;
+            // 
+            // pnlDatosUsuario
+            // 
+            this.pnlDatosUsuario.BackColor = System.Drawing.Color.Transparent;
+            this.pnlDatosUsuario.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(227)))), ((int)(((byte)(233)))), ((int)(((byte)(236)))));
+            this.pnlDatosUsuario.BorderRadius = 10;
+            this.pnlDatosUsuario.BorderThickness = 1;
+            this.pnlDatosUsuario.Controls.Add(this.btnLimpiarUsuario);
+            this.pnlDatosUsuario.Controls.Add(this.btnActualizarUsuario);
+            this.pnlDatosUsuario.Controls.Add(this.btnGuardarUsuario);
+            this.pnlDatosUsuario.Controls.Add(this.btnEstadoUsuario);
+            this.pnlDatosUsuario.Controls.Add(this.cmbOdontologo);
+            this.pnlDatosUsuario.Controls.Add(this.lblOdontologoVinculado);
+            this.pnlDatosUsuario.Controls.Add(this.txtContrasena);
+            this.pnlDatosUsuario.Controls.Add(this.lblContrasena);
+            this.pnlDatosUsuario.Controls.Add(this.cmbRol);
+            this.pnlDatosUsuario.Controls.Add(this.lblRol);
+            this.pnlDatosUsuario.Controls.Add(this.txtUsuario);
+            this.pnlDatosUsuario.Controls.Add(this.lblUsuario);
+            this.pnlDatosUsuario.Controls.Add(this.txtNombreCompleto);
+            this.pnlDatosUsuario.Controls.Add(this.lblNombreCompleto);
+            this.pnlDatosUsuario.Controls.Add(this.lblDatosUsuario);
+            this.pnlDatosUsuario.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(255)))), ((int)(((byte)(255)))));
+            this.pnlDatosUsuario.Location = new System.Drawing.Point(6, 26);
+            this.pnlDatosUsuario.Name = "pnlDatosUsuario";
+            this.pnlDatosUsuario.Size = new System.Drawing.Size(380, 357);
+            this.pnlDatosUsuario.TabIndex = 2;
+            // 
+            // cmbOdontologo
+            // 
+            this.cmbOdontologo.BackColor = System.Drawing.Color.Transparent;
+            this.cmbOdontologo.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
+            this.cmbOdontologo.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cmbOdontologo.FocusedColor = System.Drawing.Color.Empty;
+            this.cmbOdontologo.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.cmbOdontologo.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(68)))), ((int)(((byte)(88)))), ((int)(((byte)(112)))));
+            this.cmbOdontologo.ItemHeight = 30;
+            this.cmbOdontologo.Location = new System.Drawing.Point(194, 194);
+            this.cmbOdontologo.Name = "cmbOdontologo";
+            this.cmbOdontologo.Size = new System.Drawing.Size(170, 36);
+            this.cmbOdontologo.TabIndex = 11;
+            // 
+            // lblOdontologoVinculado
+            // 
+            this.lblOdontologoVinculado.AutoSize = true;
+            this.lblOdontologoVinculado.BackColor = System.Drawing.Color.Transparent;
+            this.lblOdontologoVinculado.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblOdontologoVinculado.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            this.lblOdontologoVinculado.Location = new System.Drawing.Point(194, 174);
+            this.lblOdontologoVinculado.Name = "lblOdontologoVinculado";
+            this.lblOdontologoVinculado.Size = new System.Drawing.Size(127, 15);
+            this.lblOdontologoVinculado.TabIndex = 10;
+            this.lblOdontologoVinculado.Text = "Odontólogo vinculado";
+            // 
+            // txtContrasena
+            // 
+            this.txtContrasena.Cursor = System.Windows.Forms.Cursors.IBeam;
+            this.txtContrasena.DefaultText = "";
+            this.txtContrasena.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.txtContrasena.Location = new System.Drawing.Point(16, 194);
+            this.txtContrasena.Name = "txtContrasena";
+            this.txtContrasena.PlaceholderText = "";
+            this.txtContrasena.SelectedText = "";
+            this.txtContrasena.Size = new System.Drawing.Size(170, 36);
+            this.txtContrasena.TabIndex = 9;
+            this.txtContrasena.UseSystemPasswordChar = true;
+            this.txtContrasena.UseSystemPasswordChar = true;
+            // 
+            // lblContrasena
+            // 
+            this.lblContrasena.AutoSize = true;
+            this.lblContrasena.BackColor = System.Drawing.Color.Transparent;
+            this.lblContrasena.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblContrasena.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            this.lblContrasena.Location = new System.Drawing.Point(16, 174);
+            this.lblContrasena.Name = "lblContrasena";
+            this.lblContrasena.Size = new System.Drawing.Size(75, 15);
+            this.lblContrasena.TabIndex = 8;
+            this.lblContrasena.Text = "Contraseña *";
+            // 
+            // cmbRol
+            // 
+            this.cmbRol.BackColor = System.Drawing.Color.Transparent;
+            this.cmbRol.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
+            this.cmbRol.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cmbRol.FocusedColor = System.Drawing.Color.Empty;
+            this.cmbRol.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.cmbRol.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(68)))), ((int)(((byte)(88)))), ((int)(((byte)(112)))));
+            this.cmbRol.ItemHeight = 30;
+            this.cmbRol.Location = new System.Drawing.Point(194, 130);
+            this.cmbRol.Name = "cmbRol";
+            this.cmbRol.Size = new System.Drawing.Size(170, 36);
+            this.cmbRol.TabIndex = 7;
+            this.cmbRol.SelectedIndexChanged += new System.EventHandler(this.cmbRol_SelectedIndexChanged);
+            // 
+            // lblRol
+            // 
+            this.lblRol.AutoSize = true;
+            this.lblRol.BackColor = System.Drawing.Color.Transparent;
+            this.lblRol.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblRol.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            this.lblRol.Location = new System.Drawing.Point(194, 110);
+            this.lblRol.Name = "lblRol";
+            this.lblRol.Size = new System.Drawing.Size(32, 15);
+            this.lblRol.TabIndex = 6;
+            this.lblRol.Text = "Rol *";
+            // 
+            // txtUsuario
+            // 
+            this.txtUsuario.Cursor = System.Windows.Forms.Cursors.IBeam;
+            this.txtUsuario.DefaultText = "";
+            this.txtUsuario.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.txtUsuario.Location = new System.Drawing.Point(16, 130);
+            this.txtUsuario.Name = "txtUsuario";
+            this.txtUsuario.PlaceholderText = "";
+            this.txtUsuario.SelectedText = "";
+            this.txtUsuario.Size = new System.Drawing.Size(170, 36);
+            this.txtUsuario.TabIndex = 5;
+            // 
+            // lblUsuario
+            // 
+            this.lblUsuario.AutoSize = true;
+            this.lblUsuario.BackColor = System.Drawing.Color.Transparent;
+            this.lblUsuario.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblUsuario.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            this.lblUsuario.Location = new System.Drawing.Point(16, 110);
+            this.lblUsuario.Name = "lblUsuario";
+            this.lblUsuario.Size = new System.Drawing.Size(55, 15);
+            this.lblUsuario.TabIndex = 4;
+            this.lblUsuario.Text = "Usuario *";
+            // 
+            // txtNombreCompleto
+            // 
+            this.txtNombreCompleto.Cursor = System.Windows.Forms.Cursors.IBeam;
+            this.txtNombreCompleto.DefaultText = "";
+            this.txtNombreCompleto.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.txtNombreCompleto.Location = new System.Drawing.Point(16, 66);
+            this.txtNombreCompleto.Name = "txtNombreCompleto";
+            this.txtNombreCompleto.PlaceholderText = "";
+            this.txtNombreCompleto.SelectedText = "";
+            this.txtNombreCompleto.Size = new System.Drawing.Size(348, 36);
+            this.txtNombreCompleto.TabIndex = 3;
+            // 
+            // lblNombreCompleto
+            // 
+            this.lblNombreCompleto.AutoSize = true;
+            this.lblNombreCompleto.BackColor = System.Drawing.Color.Transparent;
+            this.lblNombreCompleto.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblNombreCompleto.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            this.lblNombreCompleto.Location = new System.Drawing.Point(16, 46);
+            this.lblNombreCompleto.Name = "lblNombreCompleto";
+            this.lblNombreCompleto.Size = new System.Drawing.Size(113, 15);
+            this.lblNombreCompleto.TabIndex = 2;
+            this.lblNombreCompleto.Text = "Nombre completo *";
+            // 
+            // lblDatosUsuario
+            // 
+            this.lblDatosUsuario.AutoSize = true;
+            this.lblDatosUsuario.BackColor = System.Drawing.Color.Transparent;
+            this.lblDatosUsuario.Font = new System.Drawing.Font("Segoe UI Semibold", 10.5F, System.Drawing.FontStyle.Bold);
+            this.lblDatosUsuario.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.lblDatosUsuario.Location = new System.Drawing.Point(16, 14);
+            this.lblDatosUsuario.Name = "lblDatosUsuario";
+            this.lblDatosUsuario.Size = new System.Drawing.Size(118, 19);
+            this.lblDatosUsuario.TabIndex = 0;
+            this.lblDatosUsuario.Text = "Datos del usuario";
+            // 
+            // dgvUsuarios
+            // 
+            this.dgvUsuarios.AllowUserToAddRows = false;
+            this.dgvUsuarios.AllowUserToDeleteRows = false;
+            this.dgvUsuarios.AllowUserToResizeRows = false;
+            dataGridViewCellStyle8.BackColor = System.Drawing.Color.White;
+            dataGridViewCellStyle8.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle8.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
+            dataGridViewCellStyle8.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.dgvUsuarios.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle8;
+            this.dgvUsuarios.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            dataGridViewCellStyle9.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle9.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
+            dataGridViewCellStyle9.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle9.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            dataGridViewCellStyle9.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
+            dataGridViewCellStyle9.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            dataGridViewCellStyle9.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dgvUsuarios.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle9;
+            this.dgvUsuarios.ColumnHeadersHeight = 40;
+            dataGridViewCellStyle10.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle10.BackColor = System.Drawing.Color.White;
+            dataGridViewCellStyle10.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle10.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle10.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
+            dataGridViewCellStyle10.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            dataGridViewCellStyle10.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
+            this.dgvUsuarios.DefaultCellStyle = dataGridViewCellStyle10;
+            this.dgvUsuarios.GridColor = System.Drawing.Color.FromArgb(((int)(((byte)(235)))), ((int)(((byte)(240)))), ((int)(((byte)(242)))));
+            this.dgvUsuarios.Location = new System.Drawing.Point(402, 26);
+            this.dgvUsuarios.MultiSelect = false;
+            this.dgvUsuarios.Name = "dgvUsuarios";
+            this.dgvUsuarios.ReadOnly = true;
+            this.dgvUsuarios.RowHeadersVisible = false;
+            this.dgvUsuarios.RowTemplate.Height = 38;
+            this.dgvUsuarios.Size = new System.Drawing.Size(732, 655);
+            this.dgvUsuarios.TabIndex = 3;
+            this.dgvUsuarios.CurrentCellChanged += new System.EventHandler(this.dgvUsuarios_CurrentCellChanged);
+            this.dgvUsuarios.ThemeStyle.AlternatingRowsStyle.BackColor = System.Drawing.Color.White;
+            this.dgvUsuarios.ThemeStyle.AlternatingRowsStyle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.dgvUsuarios.ThemeStyle.AlternatingRowsStyle.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
+            this.dgvUsuarios.ThemeStyle.AlternatingRowsStyle.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.dgvUsuarios.ThemeStyle.GridColor = System.Drawing.Color.FromArgb(((int)(((byte)(235)))), ((int)(((byte)(240)))), ((int)(((byte)(242)))));
+            this.dgvUsuarios.ThemeStyle.HeaderStyle.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
+            this.dgvUsuarios.ThemeStyle.HeaderStyle.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.dgvUsuarios.ThemeStyle.HeaderStyle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
+            this.dgvUsuarios.ThemeStyle.HeaderStyle.HeaightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            this.dgvUsuarios.ThemeStyle.HeaderStyle.Height = 40;
+            this.dgvUsuarios.ThemeStyle.ReadOnly = true;
+            this.dgvUsuarios.ThemeStyle.RowsStyle.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.dgvUsuarios.ThemeStyle.RowsStyle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.dgvUsuarios.ThemeStyle.RowsStyle.Height = 38;
+            this.dgvUsuarios.ThemeStyle.RowsStyle.SelectionBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(232)))), ((int)(((byte)(245)))), ((int)(((byte)(245)))));
+            this.dgvUsuarios.ThemeStyle.RowsStyle.SelectionForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            // 
+            // btnLimpiarUsuario
+            // 
+            this.btnLimpiarUsuario.BackColor = System.Drawing.Color.Transparent;
+            this.btnLimpiarUsuario.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(190)))), ((int)(((byte)(205)))), ((int)(((byte)(210)))));
+            this.btnLimpiarUsuario.BorderRadius = 8;
+            this.btnLimpiarUsuario.BorderThickness = 1;
+            this.btnLimpiarUsuario.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnLimpiarUsuario.FillColor = System.Drawing.Color.White;
+            this.btnLimpiarUsuario.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnLimpiarUsuario.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(207)))), ((int)(((byte)(64)))), ((int)(((byte)(64)))));
+            this.btnLimpiarUsuario.HoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(252)))), ((int)(((byte)(235)))), ((int)(((byte)(235)))));
+            this.btnLimpiarUsuario.Location = new System.Drawing.Point(123, 304);
+            this.btnLimpiarUsuario.Name = "btnLimpiarUsuario";
+            this.btnLimpiarUsuario.Size = new System.Drawing.Size(123, 36);
+            this.btnLimpiarUsuario.TabIndex = 24;
+            this.btnLimpiarUsuario.Text = "Limpiar Datos";
+            this.btnLimpiarUsuario.Click += new System.EventHandler(this.btnLimpiarUsuario_Click);
+            // 
+            // btnActualizarUsuario
+            // 
+            this.btnActualizarUsuario.BackColor = System.Drawing.Color.Transparent;
+            this.btnActualizarUsuario.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(190)))), ((int)(((byte)(205)))), ((int)(((byte)(210)))));
+            this.btnActualizarUsuario.BorderRadius = 8;
+            this.btnActualizarUsuario.BorderThickness = 1;
+            this.btnActualizarUsuario.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnActualizarUsuario.FillColor = System.Drawing.Color.White;
+            this.btnActualizarUsuario.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnActualizarUsuario.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
+            this.btnActualizarUsuario.HoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(240)))), ((int)(((byte)(247)))), ((int)(((byte)(247)))));
+            this.btnActualizarUsuario.Location = new System.Drawing.Point(16, 304);
+            this.btnActualizarUsuario.Name = "btnActualizarUsuario";
+            this.btnActualizarUsuario.Size = new System.Drawing.Size(87, 36);
+            this.btnActualizarUsuario.TabIndex = 23;
+            this.btnActualizarUsuario.Text = "Actualizar";
+            this.btnActualizarUsuario.Click += new System.EventHandler(this.btnActualizarUsuario_Click);
+            // 
+            // btnGuardarUsuario
+            // 
+            this.btnGuardarUsuario.BackColor = System.Drawing.Color.Transparent;
+            this.btnGuardarUsuario.BorderRadius = 8;
+            this.btnGuardarUsuario.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnGuardarUsuario.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(15)))), ((int)(((byte)(124)))), ((int)(((byte)(128)))));
+            this.btnGuardarUsuario.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnGuardarUsuario.ForeColor = System.Drawing.Color.White;
+            this.btnGuardarUsuario.HoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(11)))), ((int)(((byte)(100)))), ((int)(((byte)(104)))));
+            this.btnGuardarUsuario.Location = new System.Drawing.Point(16, 257);
+            this.btnGuardarUsuario.Name = "btnGuardarUsuario";
+            this.btnGuardarUsuario.Size = new System.Drawing.Size(335, 36);
+            this.btnGuardarUsuario.TabIndex = 22;
+            this.btnGuardarUsuario.Text = "Guardar";
+            this.btnGuardarUsuario.Click += new System.EventHandler(this.btnGuardarUsuario_Click);
+            // 
+            // btnEstadoUsuario
+            // 
+            this.btnEstadoUsuario.BackColor = System.Drawing.Color.Transparent;
+            this.btnEstadoUsuario.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(190)))), ((int)(((byte)(205)))), ((int)(((byte)(210)))));
+            this.btnEstadoUsuario.BorderRadius = 8;
+            this.btnEstadoUsuario.BorderThickness = 1;
+            this.btnEstadoUsuario.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnEstadoUsuario.FillColor = System.Drawing.Color.White;
+            this.btnEstadoUsuario.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnEstadoUsuario.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(207)))), ((int)(((byte)(64)))), ((int)(((byte)(64)))));
+            this.btnEstadoUsuario.HoverState.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(252)))), ((int)(((byte)(235)))), ((int)(((byte)(235)))));
+            this.btnEstadoUsuario.Location = new System.Drawing.Point(257, 304);
+            this.btnEstadoUsuario.Name = "btnEstadoUsuario";
+            this.btnEstadoUsuario.Size = new System.Drawing.Size(94, 36);
+            this.btnEstadoUsuario.TabIndex = 21;
+            this.btnEstadoUsuario.Text = "Estado";
+            this.btnEstadoUsuario.Click += new System.EventHandler(this.btnEstadoUsuario_Click);
             // 
             // frmMantenimiento
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(238)))), ((int)(((byte)(243)))), ((int)(((byte)(245)))));
-            this.ClientSize = new System.Drawing.Size(1138, 731);
+            this.ClientSize = new System.Drawing.Size(1188, 842);
             this.Controls.Add(this.tabMantenimiento);
             this.Controls.Add(this.pnlEncabezado);
             this.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
@@ -824,6 +1156,10 @@
             this.pnlDatosTratamiento.ResumeLayout(false);
             this.pnlDatosTratamiento.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.nudDuracion)).EndInit();
+            this.tabPage1.ResumeLayout(false);
+            this.pnlDatosUsuario.ResumeLayout(false);
+            this.pnlDatosUsuario.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.dgvUsuarios)).EndInit();
             this.ResumeLayout(false);
 
         }
@@ -868,5 +1204,23 @@
         private Guna.UI2.WinForms.Guna2Button btnEliminarTratamiento;
         private Guna.UI2.WinForms.Guna2ComboBox cmbEspecialidad;
         private System.Windows.Forms.NumericUpDown nudDuracion;
+        private System.Windows.Forms.TabPage tabPage1;
+        private Guna.UI2.WinForms.Guna2Panel pnlDatosUsuario;
+        private Guna.UI2.WinForms.Guna2ComboBox cmbOdontologo;
+        private System.Windows.Forms.Label lblOdontologoVinculado;
+        private Guna.UI2.WinForms.Guna2TextBox txtContrasena;
+        private System.Windows.Forms.Label lblContrasena;
+        private Guna.UI2.WinForms.Guna2ComboBox cmbRol;
+        private System.Windows.Forms.Label lblRol;
+        private Guna.UI2.WinForms.Guna2TextBox txtUsuario;
+        private System.Windows.Forms.Label lblUsuario;
+        private Guna.UI2.WinForms.Guna2TextBox txtNombreCompleto;
+        private System.Windows.Forms.Label lblNombreCompleto;
+        private System.Windows.Forms.Label lblDatosUsuario;
+        private Guna.UI2.WinForms.Guna2DataGridView dgvUsuarios;
+        private Guna.UI2.WinForms.Guna2Button btnLimpiarUsuario;
+        private Guna.UI2.WinForms.Guna2Button btnActualizarUsuario;
+        private Guna.UI2.WinForms.Guna2Button btnGuardarUsuario;
+        private Guna.UI2.WinForms.Guna2Button btnEstadoUsuario;
     }
 }

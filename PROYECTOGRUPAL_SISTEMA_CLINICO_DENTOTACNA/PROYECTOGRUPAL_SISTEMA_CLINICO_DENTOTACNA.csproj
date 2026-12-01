@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -50,6 +50,15 @@
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
+    <!-- Asistente IA: dependencias del SDK de Anthropic (paquete NuGet de CapaNegocio).
+         Anthropic.dll pide la versión x.0.0.0 y el paquete trae x.0.0.1, así que MSBuild no las copiaba solo.
+         Con la referencia directa se copian y se genera el bindingRedirect automáticamente. -->
+    <Reference Include="System.Diagnostics.DiagnosticSource">
+      <HintPath>CapaNegocio\bin\$(Configuration)\System.Diagnostics.DiagnosticSource.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Net.ServerSentEvents">
+      <HintPath>CapaNegocio\bin\$(Configuration)\System.Net.ServerSentEvents.dll</HintPath>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="frmAsistente.cs">
@@ -58,12 +67,7 @@
     <Compile Include="frmAsistente.Designer.cs">
       <DependentUpon>frmAsistente.cs</DependentUpon>
     </Compile>
-    <Compile Include="frmAtenciones.cs">
-      <SubType>Form</SubType>
-    </Compile>
-    <Compile Include="frmAtenciones.Designer.cs">
-      <DependentUpon>frmAtenciones.cs</DependentUpon>
-    </Compile>
+    <Compile Include="DatosDemo.cs" />
     <Compile Include="frmCitas.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -102,11 +106,9 @@
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Tema.cs" />
     <EmbeddedResource Include="frmAsistente.resx">
       <DependentUpon>frmAsistente.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="frmAtenciones.resx">
-      <DependentUpon>frmAtenciones.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="frmCitas.resx">
       <DependentUpon>frmCitas.cs</DependentUpon>

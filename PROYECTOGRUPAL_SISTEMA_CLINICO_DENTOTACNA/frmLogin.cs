@@ -1,12 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Threading.Tasks;
+using CapaEntidad;
+using CapaNegocio;
 
 namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
@@ -15,51 +11,76 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         public frmLogin()
         {
             InitializeComponent();
+            Tema.Aplicar(this);
         }
 
         private void btnMostrar_Click(object sender, EventArgs e)
         {
-            if (txtContrasenia.UseSystemPasswordChar == true)
-            {
-                txtContrasenia.UseSystemPasswordChar = false;
-                btnMostrar.Text = "Ocultar";
-            }
-            else
-            {
-                txtContrasenia.UseSystemPasswordChar = true;
-                btnMostrar.Text = "Mostrar";
-            }
+            txtContrasenia.UseSystemPasswordChar = !txtContrasenia.UseSystemPasswordChar;
+            btnMostrar.Text = txtContrasenia.UseSystemPasswordChar ? "Mostrar" : "Ocultar";
         }
 
-        private void btnIngresar_Click(object sender, EventArgs e)
+        // Enter en usuario pasa a la contraseña; Enter en la contraseña ingresa.
+        private void txtCampo_KeyDown(object sender, KeyEventArgs e)
         {
-            string usuario = txtUsuario.Text.Trim();
-            string contrasena = txtContrasenia.Text;
-            string rol = cboRol.Text;
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            if (sender == txtUsuario)
+                txtContrasenia.Focus();
+            else
+                btnIngresar.PerformClick();
+        }
 
-            if (usuario == "" || contrasena == "" || rol == "")
+        private async void btnIngresar_Click(object sender, EventArgs e)
+        {
+            if (!btnIngresar.Enabled) return;
+            string usuario = txtUsuario.Text.Trim(), clave = txtContrasenia.Text;
+            pnlError.Visible = false;
+            btnIngresar.Enabled = false;
+            SesionUsuario sesion;
+            try
             {
-                MessageBox.Show(
-                    "Complete todos los campos.",
-                    "DentoTacna Smart",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning
-                );
-
+                sesion = await Task.Run(() => new clsAcceso_N().Validar(usuario, clave));
+            }
+            catch (Exception ex) when (ex is System.Data.SqlClient.SqlException || ex is InvalidOperationException)
+            {
+                if (!IsDisposed)
+                {
+                    lblError.Text = "Revisa la conexión y el script de acceso.";
+                    pnlError.Visible = true;
+                }
                 return;
             }
-
-            frmPrincipal frm = new frmPrincipal(usuario, rol);
-
-            this.Hide();
-            frm.ShowDialog();
-            this.Show();
-
+            finally
+            {
+                if (!IsDisposed) btnIngresar.Enabled = true;
+            }
+            if (IsDisposed) return;
+            txtContrasenia.Clear();
+            if (sesion == null)
+            {
+                lblError.Text = "Usuario o contraseña incorrectos.";
+                pnlError.Visible = true;
+                txtContrasenia.Focus();
+                return;
+            }
+            using (var principal = new frmPrincipal(sesion))
+            {
+                Hide();
+                principal.ShowDialog();
+                if (principal.CerroSesion)
+                {
+                    Show();
+                    txtContrasenia.Focus();
+                }
+                else
+                    Close();
+            }
         }
 
         private void btnSalir_Click(object sender, EventArgs e)
         {
-            this.Close();
+            Close();
         }
     }
 }
