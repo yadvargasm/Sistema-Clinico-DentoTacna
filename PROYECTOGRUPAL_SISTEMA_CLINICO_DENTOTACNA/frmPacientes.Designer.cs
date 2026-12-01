@@ -184,6 +184,12 @@
             this.colHisProcedimiento = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.pnlNuevaAtencion = new Guna.UI2.WinForms.Guna2Panel();
             this.lblNuevaAtencion = new System.Windows.Forms.Label();
+            this.lblAtCita = new System.Windows.Forms.Label();
+            this.cboAtCita = new Guna.UI2.WinForms.Guna2ComboBox();
+            this.lblAtOdontologo = new System.Windows.Forms.Label();
+            this.cboAtOdontologo = new Guna.UI2.WinForms.Guna2ComboBox();
+            this.lblAtPieza = new System.Windows.Forms.Label();
+            this.txtAtPieza = new Guna.UI2.WinForms.Guna2TextBox();
             this.lblMotivo = new System.Windows.Forms.Label();
             this.txtMotivo = new Guna.UI2.WinForms.Guna2TextBox();
             this.lblDiagnostico = new System.Windows.Forms.Label();
@@ -1144,7 +1150,7 @@
             this.lblUltimaAnamnesis.Name = "lblUltimaAnamnesis";
             this.lblUltimaAnamnesis.Size = new System.Drawing.Size(312, 17);
             this.lblUltimaAnamnesis.TabIndex = 4;
-            this.lblUltimaAnamnesis.Text = "Última actualización: 05/11/2026 · Dr. M. Quispe";
+            this.lblUltimaAnamnesis.Text = "Sin registrar";
             //
             // btnGuardarAnamnesis
             //
@@ -2173,7 +2179,7 @@
             this.pnlTablaHistoria.Location = new System.Drawing.Point(16, 12);
             this.pnlTablaHistoria.Name = "pnlTablaHistoria";
             this.pnlTablaHistoria.Padding = new System.Windows.Forms.Padding(1, 4, 1, 4);
-            this.pnlTablaHistoria.Size = new System.Drawing.Size(768, 230);
+            this.pnlTablaHistoria.Size = new System.Drawing.Size(768, 200);
             this.pnlTablaHistoria.TabIndex = 0;
             //
             // dgvHistoria
@@ -2241,11 +2247,17 @@
             this.pnlNuevaAtencion.Controls.Add(this.lblDiagnostico);
             this.pnlNuevaAtencion.Controls.Add(this.txtMotivo);
             this.pnlNuevaAtencion.Controls.Add(this.lblMotivo);
+            this.pnlNuevaAtencion.Controls.Add(this.txtAtPieza);
+            this.pnlNuevaAtencion.Controls.Add(this.lblAtPieza);
+            this.pnlNuevaAtencion.Controls.Add(this.cboAtOdontologo);
+            this.pnlNuevaAtencion.Controls.Add(this.lblAtOdontologo);
+            this.pnlNuevaAtencion.Controls.Add(this.cboAtCita);
+            this.pnlNuevaAtencion.Controls.Add(this.lblAtCita);
             this.pnlNuevaAtencion.Controls.Add(this.lblNuevaAtencion);
             this.pnlNuevaAtencion.FillColor = System.Drawing.Color.FromArgb(247, 250, 251);
-            this.pnlNuevaAtencion.Location = new System.Drawing.Point(16, 254);
+            this.pnlNuevaAtencion.Location = new System.Drawing.Point(16, 224);
             this.pnlNuevaAtencion.Name = "pnlNuevaAtencion";
-            this.pnlNuevaAtencion.Size = new System.Drawing.Size(768, 238);
+            this.pnlNuevaAtencion.Size = new System.Drawing.Size(768, 300);
             this.pnlNuevaAtencion.TabIndex = 1;
             //
             // lblNuevaAtencion
@@ -2260,16 +2272,89 @@
             this.lblNuevaAtencion.TabIndex = 0;
             this.lblNuevaAtencion.Text = "Nueva atención";
             //
+            // lblAtCita
+            //
+            this.lblAtCita.AutoSize = true;
+            this.lblAtCita.BackColor = System.Drawing.Color.Transparent;
+            this.lblAtCita.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblAtCita.ForeColor = System.Drawing.Color.FromArgb(107, 122, 131);
+            this.lblAtCita.Location = new System.Drawing.Point(12, 38);
+            this.lblAtCita.Name = "lblAtCita";
+            this.lblAtCita.Size = new System.Drawing.Size(118, 17);
+            this.lblAtCita.TabIndex = 1;
+            this.lblAtCita.Text = "Cita que se atiende";
+            //
+            // cboAtCita
+            //
+            this.cboAtCita.BackColor = System.Drawing.Color.Transparent;
+            this.cboAtCita.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
+            this.cboAtCita.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboAtCita.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.cboAtCita.ItemHeight = 30;
+            this.cboAtCita.Location = new System.Drawing.Point(12, 58);
+            this.cboAtCita.Name = "cboAtCita";
+            this.cboAtCita.Size = new System.Drawing.Size(360, 36);
+            this.cboAtCita.TabIndex = 2;
+            //
+            // lblAtOdontologo
+            //
+            this.lblAtOdontologo.AutoSize = true;
+            this.lblAtOdontologo.BackColor = System.Drawing.Color.Transparent;
+            this.lblAtOdontologo.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblAtOdontologo.ForeColor = System.Drawing.Color.FromArgb(107, 122, 131);
+            this.lblAtOdontologo.Location = new System.Drawing.Point(384, 38);
+            this.lblAtOdontologo.Name = "lblAtOdontologo";
+            this.lblAtOdontologo.Size = new System.Drawing.Size(85, 17);
+            this.lblAtOdontologo.TabIndex = 3;
+            this.lblAtOdontologo.Text = "Odontólogo *";
+            //
+            // cboAtOdontologo
+            //
+            this.cboAtOdontologo.BackColor = System.Drawing.Color.Transparent;
+            this.cboAtOdontologo.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
+            this.cboAtOdontologo.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboAtOdontologo.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.cboAtOdontologo.ItemHeight = 30;
+            this.cboAtOdontologo.Location = new System.Drawing.Point(384, 58);
+            this.cboAtOdontologo.Name = "cboAtOdontologo";
+            this.cboAtOdontologo.Size = new System.Drawing.Size(260, 36);
+            this.cboAtOdontologo.TabIndex = 4;
+            //
+            // lblAtPieza
+            //
+            this.lblAtPieza.AutoSize = true;
+            this.lblAtPieza.BackColor = System.Drawing.Color.Transparent;
+            this.lblAtPieza.Font = new System.Drawing.Font("Segoe UI", 9F);
+            this.lblAtPieza.ForeColor = System.Drawing.Color.FromArgb(107, 122, 131);
+            this.lblAtPieza.Location = new System.Drawing.Point(656, 38);
+            this.lblAtPieza.Name = "lblAtPieza";
+            this.lblAtPieza.Size = new System.Drawing.Size(37, 17);
+            this.lblAtPieza.TabIndex = 5;
+            this.lblAtPieza.Text = "Pieza";
+            //
+            // txtAtPieza
+            //
+            this.txtAtPieza.Cursor = System.Windows.Forms.Cursors.IBeam;
+            this.txtAtPieza.DefaultText = "";
+            this.txtAtPieza.Font = new System.Drawing.Font("Segoe UI", 9.75F);
+            this.txtAtPieza.Location = new System.Drawing.Point(656, 58);
+            this.txtAtPieza.MaxLength = 2;
+            this.txtAtPieza.Name = "txtAtPieza";
+            this.txtAtPieza.PlaceholderText = "14";
+            this.txtAtPieza.SelectedText = "";
+            this.txtAtPieza.Size = new System.Drawing.Size(100, 36);
+            this.txtAtPieza.TabIndex = 6;
+            //
             // lblMotivo
             //
             this.lblMotivo.AutoSize = true;
             this.lblMotivo.BackColor = System.Drawing.Color.Transparent;
             this.lblMotivo.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.lblMotivo.ForeColor = System.Drawing.Color.FromArgb(107, 122, 131);
-            this.lblMotivo.Location = new System.Drawing.Point(12, 38);
+            this.lblMotivo.Location = new System.Drawing.Point(12, 102);
             this.lblMotivo.Name = "lblMotivo";
             this.lblMotivo.Size = new System.Drawing.Size(52, 17);
-            this.lblMotivo.TabIndex = 1;
+            this.lblMotivo.TabIndex = 7;
             this.lblMotivo.Text = "Motivo *";
             //
             // txtMotivo
@@ -2277,12 +2362,12 @@
             this.txtMotivo.Cursor = System.Windows.Forms.Cursors.IBeam;
             this.txtMotivo.DefaultText = "";
             this.txtMotivo.Font = new System.Drawing.Font("Segoe UI", 9.75F);
-            this.txtMotivo.Location = new System.Drawing.Point(12, 58);
+            this.txtMotivo.Location = new System.Drawing.Point(12, 122);
             this.txtMotivo.Name = "txtMotivo";
             this.txtMotivo.PlaceholderText = "";
             this.txtMotivo.SelectedText = "";
             this.txtMotivo.Size = new System.Drawing.Size(366, 36);
-            this.txtMotivo.TabIndex = 2;
+            this.txtMotivo.TabIndex = 8;
             //
             // lblDiagnostico
             //
@@ -2290,10 +2375,10 @@
             this.lblDiagnostico.BackColor = System.Drawing.Color.Transparent;
             this.lblDiagnostico.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.lblDiagnostico.ForeColor = System.Drawing.Color.FromArgb(107, 122, 131);
-            this.lblDiagnostico.Location = new System.Drawing.Point(390, 38);
+            this.lblDiagnostico.Location = new System.Drawing.Point(390, 102);
             this.lblDiagnostico.Name = "lblDiagnostico";
             this.lblDiagnostico.Size = new System.Drawing.Size(84, 17);
-            this.lblDiagnostico.TabIndex = 3;
+            this.lblDiagnostico.TabIndex = 9;
             this.lblDiagnostico.Text = "Diagnóstico *";
             //
             // txtDiagnostico
@@ -2301,12 +2386,12 @@
             this.txtDiagnostico.Cursor = System.Windows.Forms.Cursors.IBeam;
             this.txtDiagnostico.DefaultText = "";
             this.txtDiagnostico.Font = new System.Drawing.Font("Segoe UI", 9.75F);
-            this.txtDiagnostico.Location = new System.Drawing.Point(390, 58);
+            this.txtDiagnostico.Location = new System.Drawing.Point(390, 122);
             this.txtDiagnostico.Name = "txtDiagnostico";
             this.txtDiagnostico.PlaceholderText = "";
             this.txtDiagnostico.SelectedText = "";
             this.txtDiagnostico.Size = new System.Drawing.Size(366, 36);
-            this.txtDiagnostico.TabIndex = 4;
+            this.txtDiagnostico.TabIndex = 10;
             //
             // lblProcedimiento
             //
@@ -2314,10 +2399,10 @@
             this.lblProcedimiento.BackColor = System.Drawing.Color.Transparent;
             this.lblProcedimiento.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.lblProcedimiento.ForeColor = System.Drawing.Color.FromArgb(107, 122, 131);
-            this.lblProcedimiento.Location = new System.Drawing.Point(12, 102);
+            this.lblProcedimiento.Location = new System.Drawing.Point(12, 166);
             this.lblProcedimiento.Name = "lblProcedimiento";
             this.lblProcedimiento.Size = new System.Drawing.Size(162, 17);
-            this.lblProcedimiento.TabIndex = 5;
+            this.lblProcedimiento.TabIndex = 11;
             this.lblProcedimiento.Text = "Procedimiento / evolución";
             //
             // txtProcedimiento
@@ -2325,13 +2410,13 @@
             this.txtProcedimiento.Cursor = System.Windows.Forms.Cursors.IBeam;
             this.txtProcedimiento.DefaultText = "";
             this.txtProcedimiento.Font = new System.Drawing.Font("Segoe UI", 9.75F);
-            this.txtProcedimiento.Location = new System.Drawing.Point(12, 122);
+            this.txtProcedimiento.Location = new System.Drawing.Point(12, 186);
             this.txtProcedimiento.Multiline = true;
             this.txtProcedimiento.Name = "txtProcedimiento";
             this.txtProcedimiento.PlaceholderText = "";
             this.txtProcedimiento.SelectedText = "";
             this.txtProcedimiento.Size = new System.Drawing.Size(744, 62);
-            this.txtProcedimiento.TabIndex = 6;
+            this.txtProcedimiento.TabIndex = 12;
             //
             // btnAgregarAtencion
             //
@@ -2342,10 +2427,10 @@
             this.btnAgregarAtencion.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold);
             this.btnAgregarAtencion.ForeColor = System.Drawing.Color.White;
             this.btnAgregarAtencion.HoverState.FillColor = System.Drawing.Color.FromArgb(11, 100, 104);
-            this.btnAgregarAtencion.Location = new System.Drawing.Point(586, 192);
+            this.btnAgregarAtencion.Location = new System.Drawing.Point(586, 256);
             this.btnAgregarAtencion.Name = "btnAgregarAtencion";
             this.btnAgregarAtencion.Size = new System.Drawing.Size(170, 34);
-            this.btnAgregarAtencion.TabIndex = 7;
+            this.btnAgregarAtencion.TabIndex = 13;
             this.btnAgregarAtencion.Text = "Agregar atención";
             this.btnAgregarAtencion.Click += new System.EventHandler(this.btnAgregarAtencion_Click);
             //
@@ -2597,6 +2682,12 @@
         private System.Windows.Forms.DataGridViewTextBoxColumn colHisProcedimiento;
         private Guna.UI2.WinForms.Guna2Panel pnlNuevaAtencion;
         private System.Windows.Forms.Label lblNuevaAtencion;
+        private System.Windows.Forms.Label lblAtCita;
+        private Guna.UI2.WinForms.Guna2ComboBox cboAtCita;
+        private System.Windows.Forms.Label lblAtOdontologo;
+        private Guna.UI2.WinForms.Guna2ComboBox cboAtOdontologo;
+        private System.Windows.Forms.Label lblAtPieza;
+        private Guna.UI2.WinForms.Guna2TextBox txtAtPieza;
         private System.Windows.Forms.Label lblMotivo;
         private Guna.UI2.WinForms.Guna2TextBox txtMotivo;
         private System.Windows.Forms.Label lblDiagnostico;

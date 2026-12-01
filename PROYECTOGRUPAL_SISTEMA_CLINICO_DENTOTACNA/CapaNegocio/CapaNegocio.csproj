@@ -48,6 +48,10 @@
     <Compile Include="clsTratamiento_N.cs" />
     <Compile Include="IProveedorIA.cs" />
     <Compile Include="ProveedorClaude.cs" />
+    <Compile Include="clsCita_N.cs" />
+    <Compile Include="clsPanel_N.cs" />
+    <Compile Include="clsAtencion_N.cs" />
+    <Compile Include="clsPaciente_N.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -396,7 +396,7 @@
             this.btnEliminar.Name = "btnEliminar";
             this.btnEliminar.Size = new System.Drawing.Size(100, 34);
             this.btnEliminar.TabIndex = 17;
-            this.btnEliminar.Text = "Eliminar";
+            this.btnEliminar.Text = "Cancelar cita";
             this.btnEliminar.Click += new System.EventHandler(this.btnEliminar_Click);
             //
             // btnGuardar

@@ -2,7 +2,11 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
+using CapaEntidad;
+using CapaNegocio;
 using Guna.UI2.WinForms;
 
 namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
@@ -14,6 +18,11 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         private Form formularioActual;
         private readonly Dictionary<Guna2Button, Image> iconosBlancos = new Dictionary<Guna2Button, Image>();
         private readonly Dictionary<Guna2Button, Image> iconosVerdes = new Dictionary<Guna2Button, Image>();
+
+        private readonly clsPanel_N negocioPanel = new clsPanel_N();
+        private readonly clsPaciente_N negocioPaciente = new clsPaciente_N();
+        /// <summary>Cita del recuadro "Próximo paciente" (null = no queda nadie hoy).</summary>
+        private clsCita proximaCita;
 
         /// <summary>true si el usuario pulsó "Salir" (vuelve al login); false si cerró la ventana.</summary>
         public bool CerroSesion { get; private set; }
@@ -99,10 +108,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             lblEstadoFormulario.Text = "Formulario: frmPrincipal";
         }
 
+        /// <summary>Vuelve al panel y relee la BD (puede haber cambios hechos en Citas, Pacientes o Pagos).</summary>
         private void IrAlPanel()
         {
+            bool veniaDeOtroModulo = formularioActual != null;
             CerrarFormularioActual();
             MarcarBotonActivo(btnInicio);
+            if (veniaDeOtroModulo) CargarPanelPrincipal();
         }
 
         private void btnInicio_Click(object sender, EventArgs e) { IrAlPanel(); }
@@ -126,8 +138,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnActualizar_Click(object sender, EventArgs e)
         {
-            // TODO (pendiente BD): volver a leer los datos desde la Capa de Negocio.
-            Tema.Aviso(this, "Datos actualizados");
+            CerrarFormularioActual();
+            MarcarBotonActivo(btnInicio);
+            if (CargarPanelPrincipal()) Tema.Aviso(this, "Datos actualizados");
         }
 
         private void txtBuscarPaciente_KeyDown(object sender, KeyEventArgs e)
@@ -152,77 +165,201 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             };
         }
 
-        private void CargarPanelPrincipal()
+        /// <summary>Lee de la BD los indicadores, las citas de hoy, los recordatorios de mañana y el próximo paciente.</summary>
+        private bool CargarPanelPrincipal()
         {
-            lblFecha.Text = Tema.FechaLarga(DatosDemo.Hoy);
-            lblEstadoFecha.Text = DatosDemo.Hoy.ToString("ddd dd/MM/yyyy", new System.Globalization.CultureInfo("es-PE"));
+            DateTime hoy = DateTime.Today;
+            lblFecha.Text = Tema.FechaLarga(hoy);
+            lblEstadoFecha.Text = hoy.ToString("ddd dd/MM/yyyy", new CultureInfo("es-PE"));
             lblAvisoDia.Left = lblAvisoDiaTitulo.Right + 2;
 
+            clsIndicadoresPanel indicadores;
+            List<clsCita> citasHoy, recordatorios;
+            try
+            {
+                indicadores = negocioPanel.mtdIndicadores(hoy);
+                citasHoy = negocioPanel.mtdCitasDelDia(hoy);
+                recordatorios = negocioPanel.mtdRecordatorios(hoy);
+            }
+            catch (Exception ex)
+            {
+                lblEstadoConexion.Text = "Sin conexión a la base de datos";
+                MessageBox.Show("No se pudo cargar el panel principal.\n\n" + ex.Message +
+                                "\n\nRevise que la base de datos esté creada y la cadena \"DentoTacnaDB\" de App.config.",
+                                "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
+            }
+            lblEstadoConexion.Text = "Conectado a SQL Server · DentoTacnaDB";
+
+            int seleccionada = dgvCitas.CurrentRow != null && dgvCitas.CurrentRow.Tag is clsCita
+                               ? ((clsCita)dgvCitas.CurrentRow.Tag).idCita : 0;
+            proximaCita = clsPanel_N.mtdProximaCita(citasHoy, DateTime.Now);
+
             dgvCitas.Rows.Clear();
-            foreach (object[] fila in DatosDemo.CitasHoy) dgvCitas.Rows.Add(fila);
-            if (dgvCitas.Rows.Count > 4) dgvCitas.Rows[4].Selected = true;
+            foreach (clsCita c in citasHoy)
+            {
+                int i = dgvCitas.Rows.Add(c.hora.ToString(@"hh\:mm"), c.paciente, c.tratamiento, c.odontologo, c.estado);
+                dgvCitas.Rows[i].Tag = c;
+            }
+            // Queda elegida la cita que ya estaba elegida; si no, la del próximo paciente.
+            int elegir = seleccionada != 0 ? seleccionada : (proximaCita != null ? proximaCita.idCita : 0);
+            dgvCitas.ClearSelection();
+            foreach (DataGridViewRow f in dgvCitas.Rows)
+            {
+                if (((clsCita)f.Tag).idCita == elegir) { dgvCitas.CurrentCell = f.Cells[0]; break; }
+            }
 
             dgvRecordatorios.Rows.Clear();
-            foreach (object[] fila in DatosDemo.RecordatoriosManana)
+            foreach (clsCita c in recordatorios)
             {
-                int i = dgvRecordatorios.Rows.Add(fila);
-                dgvRecordatorios.Rows[i].Cells[colRAvisar.Index].Value = (string)fila[4] == "Pendiente" ? "Avisar" : "";
+                int i = dgvRecordatorios.Rows.Add(c.hora.ToString(@"hh\:mm"), c.paciente, c.telefono, c.tratamiento,
+                                                  c.recordatorio, c.recordatorio == "Pendiente" ? "Avisar" : "");
+                dgvRecordatorios.Rows[i].Tag = c;
             }
             dgvRecordatorios.ClearSelection();
 
-            ActualizarIndicadores();
+            MostrarIndicadores(indicadores);
+            MostrarProximoPaciente();
+            return true;
         }
 
-        private void ActualizarIndicadores()
+        private void MostrarIndicadores(clsIndicadoresPanel k)
         {
-            int atendidas = 0, sinConfirmar = 0;
-            foreach (DataGridViewRow f in dgvCitas.Rows)
-            {
-                string estado = Convert.ToString(f.Cells[colEstado.Index].Value);
-                if (estado == "Atendida") atendidas++;
-                if (estado == "Sin confirmar") sinConfirmar++;
-            }
-            int pendientes = RecordatoriosPendientes();
+            lblTotalCitas.Text = k.citasHoy.ToString();
+            lblTextoCitas.Text = "Citas hoy · " + k.atendidas + (k.atendidas == 1 ? " atendida" : " atendidas");
+            lblTotalManana.Text = k.citasManana.ToString();
+            lblTextoManana.Text = "Citas mañana · " + k.recordatoriosPendientes + " por recordar";
+            lblCobradoHoy.Text = Tema.Dinero(k.cobradoHoy);
+            lblSaldos.Text = Tema.Dinero(k.saldosPendientes);
 
-            lblTotalCitas.Text = dgvCitas.Rows.Count.ToString();
-            lblTextoCitas.Text = "Citas hoy · " + atendidas + " atendidas";
-            lblTotalManana.Text = dgvRecordatorios.Rows.Count.ToString();
-            lblTextoManana.Text = "Citas mañana · " + pendientes + " por recordar";
+            lblAvisoDia.Text = (k.citasHoy == 0 ? "hoy no hay citas registradas." :
+                                "hoy vienen " + k.citasHoy + (k.citasHoy == 1 ? " paciente. " : " pacientes. ") +
+                                k.sinConfirmar + (k.sinConfirmar == 1 ? " aún no confirma su cita" : " aún no confirman su cita") + ".") +
+                               (k.recordatoriosPendientes == 0 ? " No hay recordatorios pendientes para mañana."
+                                : " Hay " + k.recordatoriosPendientes + (k.recordatoriosPendientes == 1 ? " recordatorio" : " recordatorios") +
+                                  " para las citas de mañana sin enviar.");
 
-            lblAvisoDia.Text = "hoy vienen " + dgvCitas.Rows.Count + " pacientes. " + sinConfirmar +
-                               " aún no confirman su cita y hay " + pendientes +
-                               " recordatorios para las citas de mañana sin enviar.";
-
-            lblBadgeRecordatorios.Text = pendientes.ToString();
-            lblBadgeRecordatorios.Visible = pendientes > 0;
+            lblBadgeRecordatorios.Text = k.recordatoriosPendientes.ToString();
+            lblBadgeRecordatorios.Visible = k.recordatoriosPendientes > 0;
         }
 
-        private int RecordatoriosPendientes()
+        /// <summary>Llena el recuadro "Próximo paciente" con la ficha y el resumen (alertas, saldo, consentimiento).</summary>
+        private void MostrarProximoPaciente()
         {
-            int n = 0;
-            foreach (DataGridViewRow f in dgvRecordatorios.Rows)
+            clsPaciente p = null;
+            clsResumenPaciente r = null;
+            if (proximaCita != null)
             {
-                if (Convert.ToString(f.Cells[colRRecordatorio.Index].Value) == "Pendiente") n++;
+                try
+                {
+                    p = negocioPaciente.mtdObtenerPaciente(proximaCita.idPaciente);
+                    r = negocioPanel.mtdResumenPaciente(proximaCita.idPaciente);
+                }
+                catch (Exception)
+                {
+                    p = null;   // el resto del panel ya cargó; el recuadro queda vacío
+                }
             }
-            return n;
+
+            bool hay = p != null && r != null;
+            foreach (Control c in new Control[] { pnlAvatarProximo, lblProximoHistoria, pnlAlertaProximo, lblPxHora, lblProximoHora,
+                                                  lblPxOdontologo, lblProximoOdontologo, lblPxTratamiento, lblProximoTratamiento,
+                                                  lblPxPrograma, tagPrograma, lblPxConsentimiento, tagConsentimiento,
+                                                  lblPxSaldo, lblProximoSaldo, btnAbrirFicha, btnCobrar })
+                c.Visible = hay;
+            if (!hay)
+            {
+                lblProximoNombre.Text = "No hay más pacientes hoy";
+                return;
+            }
+
+            lblProximoTitulo.Text = proximaCita.idEstadoCita == clsPanel_N.EnConsulta ? "En consulta" : "Próximo paciente";
+            lblAvatarProximo.Text = Iniciales(p.nombres, p.apellidos);
+            lblProximoNombre.Text = p.nombres + " " + p.apellidos;
+            int? edad = p.Edad(DateTime.Today);
+            lblProximoHistoria.Text = p.numeroHistoria + " · DNI " + p.numeroDocumento + (edad.HasValue ? " · " + edad + (edad == 1 ? " año" : " años") : "");
+
+            string alertas = string.IsNullOrWhiteSpace(r.alertas) ? "" : r.alertas;
+            if (!string.IsNullOrWhiteSpace(p.anamnesisOtros))
+                alertas += (alertas == "" ? "" : " · ") + p.anamnesisOtros.Trim();
+            pnlAlertaProximo.Visible = alertas != "";
+            lblAlertaProximo.Text = "Alertas de la anamnesis: " + alertas + ".";
+
+            lblProximoHora.Text = proximaCita.hora.ToString(@"hh\:mm");
+            lblProximoOdontologo.Text = proximaCita.odontologo;
+            lblProximoTratamiento.Text = proximaCita.tratamiento;
+            Etiqueta(tagPrograma, p.programa);
+            Etiqueta(tagConsentimiento, !r.consentimientoFirmado.HasValue ? "Sin registrar"
+                                        : r.consentimientoFirmado.Value ? "Firmado" : "Pendiente de firma");
+            lblProximoSaldo.Text = r.saldo > 0 ? Tema.Dinero(r.saldo) : "Sin saldo";
+            lblProximoSaldo.ForeColor = r.saldo > 0 ? Tema.Bad : Tema.Ok;
         }
 
+        private static void Etiqueta(Guna2Button tag, string texto)
+        {
+            Color fg, bg;
+            Tema.ColorEtiqueta(texto, out fg, out bg);
+            tag.Text = texto;
+            tag.ForeColor = fg;
+            tag.FillColor = bg;
+        }
+
+        private static string Iniciales(string nombres, string apellidos)
+        {
+            string n = (nombres ?? "").Trim(), a = (apellidos ?? "").Trim();
+            return ((n.Length > 0 ? n.Substring(0, 1) : "") + (a.Length > 0 ? a.Substring(0, 1) : "")).ToUpperInvariant();
+        }
+
+        private clsCita CitaSeleccionada()
+        {
+            return dgvCitas.CurrentRow != null ? dgvCitas.CurrentRow.Tag as clsCita : null;
+        }
+
+        /// <summary>
+        /// Abre la ficha en Evolución con la cita elegida: ahí se escribe el diagnóstico y, al guardar,
+        /// la cita queda Atendida (la atención y el estado se guardan juntos).
+        /// </summary>
         private void btnMarcarAtendida_Click(object sender, EventArgs e)
         {
-            if (dgvCitas.CurrentRow == null) return;
-            dgvCitas.CurrentRow.Cells[colEstado.Index].Value = "Atendida";
-            ActualizarIndicadores();
-            Tema.Aviso(this, "Cita de " + dgvCitas.CurrentRow.Cells[colPaciente.Index].Value + " marcada como atendida");
+            clsCita c = CitaSeleccionada();
+            if (c == null)
+            {
+                Tema.Aviso(this, "Seleccione una cita de la tabla");
+                return;
+            }
+            if (c.idEstadoCita == clsEstadoCita.Atendida)
+            {
+                Tema.Aviso(this, "La cita de " + c.paciente + " ya está atendida");
+                return;
+            }
+            AbrirFormulario(new frmPacientes(c.idPaciente, c.idCita), btnPacientes);
         }
 
-        private void btnReprogramar_Click(object sender, EventArgs e) { AbrirFormulario(new frmCitas(), btnCitas); }
+        private void btnReprogramar_Click(object sender, EventArgs e) { AbrirCita(CitaSeleccionada()); }
 
         private void dgvCitas_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex >= 0) AbrirFormulario(new frmCitas(), btnCitas);
+            if (e.RowIndex >= 0) AbrirCita(dgvCitas.Rows[e.RowIndex].Tag as clsCita);
         }
 
-        private void btnAbrirFicha_Click(object sender, EventArgs e) { AbrirFormulario(new frmPacientes(), btnPacientes); }
+        /// <summary>Abre Citas en la fecha de la cita y con ella seleccionada.</summary>
+        private void AbrirCita(clsCita c)
+        {
+            if (c == null)
+            {
+                Tema.Aviso(this, "Seleccione una cita de la tabla");
+                return;
+            }
+            AbrirFormulario(new frmCitas(c.fecha, c.idCita), btnCitas);
+        }
+
+        private void btnAbrirFicha_Click(object sender, EventArgs e)
+        {
+            if (proximaCita == null) return;
+            AbrirFormulario(new frmPacientes(proximaCita.idPaciente, 0), btnPacientes);
+        }
+
+        // Pagos es otro módulo: por ahora se abre sin el paciente elegido.
         private void btnCobrar_Click(object sender, EventArgs e) { AbrirFormulario(new frmPagos(), btnPagos); }
 
         // ------------------------------------------- Recordatorios (WhatsApp)
@@ -255,37 +392,52 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             e.Handled = true;
         }
 
+        /// <summary>
+        /// Abre WhatsApp con el recordatorio listo. Como el envío lo hace la recepcionista en WhatsApp,
+        /// se le pregunta si lo envió y solo entonces se guarda en la BD.
+        /// </summary>
         private void dgvRecordatorios_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex != colRAvisar.Index) return;
             DataGridViewRow fila = dgvRecordatorios.Rows[e.RowIndex];
-            if (Convert.ToString(fila.Cells[colRAvisar.Index].Value) == "") return;
+            clsCita c = fila.Tag as clsCita;
+            if (c == null || Convert.ToString(fila.Cells[colRAvisar.Index].Value) == "") return;
 
-            string hora = Convert.ToString(fila.Cells[colRHora.Index].Value);
-            string telefono = Convert.ToString(fila.Cells[colRTelefono.Index].Value);
-            string paciente = Convert.ToString(fila.Cells[colRPaciente.Index].Value);
-            AbrirWhatsApp(telefono, "Hola, le recordamos su cita en DentoTacna mañana a las " + hora + ". Responda SÍ para confirmar.");
-
-            fila.Cells[colRRecordatorio.Index].Value = "Enviado";
-            fila.Cells[colRAvisar.Index].Value = "";
-            ActualizarIndicadores();
-            Tema.Aviso(this, "Recordatorio enviado por WhatsApp a " + paciente);
-        }
-
-        /// <summary>Abre WhatsApp (web o escritorio) con el mensaje listo. El envío lo confirma la recepcionista.</summary>
-        private static void AbrirWhatsApp(string telefono, string mensaje)
-        {
-            string numero = new string(Array.FindAll(telefono.ToCharArray(), char.IsDigit));
-            if (!telefono.StartsWith("+")) numero = "51" + numero; // Perú por defecto
-            string url = "https://wa.me/" + numero + "?text=" + Uri.EscapeDataString(mensaje);
+            string numero = clsPanel_N.mtdNumeroWhatsApp(c.telefono);
+            if (numero == null)
+            {
+                MessageBox.Show("El teléfono de " + c.paciente + " (" + c.telefono + ") no es válido para WhatsApp: debe tener al menos " +
+                                clsPanel_N.DigitosTelefono + " dígitos.\n\nCorríjalo en la ficha del paciente.",
+                                "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             try
             {
-                Process.Start(url);
+                Process.Start("https://wa.me/" + numero + "?text=" + Uri.EscapeDataString(clsPanel_N.mtdMensajeRecordatorio(c)));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Sin navegador configurado: el estado se marca igual para la demostración.
+                MessageBox.Show("No se pudo abrir WhatsApp.\n\n" + ex.Message, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
+
+            if (MessageBox.Show("¿Se envió el recordatorio a " + c.paciente + " por WhatsApp?", "DentoTacna",
+                                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            string mensaje;
+            try
+            {
+                if (!negocioPanel.mtdMarcarRecordatorioEnviado(c.idCita, out mensaje))
+                    Tema.Aviso(this, mensaje);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("No se pudo guardar el recordatorio.\n\n" + ex.Message, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            CargarPanelPrincipal();
+            Tema.Aviso(this, "Recordatorio de " + c.paciente + " registrado como enviado");
         }
     }
 }

@@ -11,5 +11,8 @@
         public decimal precio { get; set; }
         public int duracionMin { get; set; }
         public bool activo { get; set; }
+
+        /// <summary>Texto para los combos.</summary>
+        public override string ToString() { return nombre; }
     }
 }

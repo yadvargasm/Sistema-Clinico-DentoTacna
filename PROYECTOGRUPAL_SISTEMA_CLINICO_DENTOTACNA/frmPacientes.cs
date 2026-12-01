@@ -3,16 +3,26 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
+using CapaEntidad;
+using CapaNegocio;
 using Guna.UI2.WinForms;
 
 namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
     public partial class frmPacientes : Form
     {
-        // Paciente de ejemplo con la ficha completa (el resto solo trae nombre y programa).
-        private const string HistoriaEjemplo = "HC-00482";
+        private const string TodosProgramas = "Todos";
 
+        private readonly clsPaciente_N negocio = new clsPaciente_N();
+        private readonly clsOdontologo_N negocioOdontologo = new clsOdontologo_N();
+        private readonly clsTratamiento_N negocioTratamiento = new clsTratamiento_N();
+        private readonly clsAtencion_N negocioAtencion = new clsAtencion_N();
+
+        /// <summary>La ficha abierta tal como está en la BD (null = paciente nuevo sin guardar).</summary>
+        private clsPaciente pacienteActual;
+        private List<clsPreguntaAnamnesis> preguntas = new List<clsPreguntaAnamnesis>();
         private bool cargando;
 
         public frmPacientes()
@@ -32,17 +42,43 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             foreach (Control soloLectura in new Control[] { txtHistoria, txtEdad, txtConsPaciente, txtPlSaldo })
                 soloLectura.TabStop = false;
 
+            // Sin marcar = fecha de nacimiento desconocida.
+            dtpNacimiento.ShowCheckBox = true;
+            // Los pagos a cuenta se registran en Pagos (recibo, método y N.° de operación).
+            txtPlCuenta.Text = "0.00";
+            txtPlCuenta.Enabled = false;
+            tabPaciente.Selecting += tabPaciente_Selecting;
+
             cargando = true;
-            CargarCombos();
+            bool conectado = CargarCombos();
             CrearAnamnesis();
             PrepararOdontograma();
             PrepararPlan();
-            CargarEvolucion();
+            PrepararAtencion();
             CargarImagenes();
-            CargarPacientes();
             cargando = false;
 
-            dgvPacientes_SelectionChanged(dgvPacientes, EventArgs.Empty);
+            if (conectado) CargarPacientes(0);
+            else LimpiarFicha();
+        }
+
+        /// <summary>
+        /// Abre la ficha de un paciente (lo usa el panel principal). Con <paramref name="idCita"/> &gt; 0 va a la
+        /// pestaña Evolución con esa cita ya elegida para registrar su atención ("Marcar atendida").
+        /// </summary>
+        public frmPacientes(int idPaciente, int idCita) : this()
+        {
+            if (idPaciente <= 0) return;
+            if (pacienteActual == null || pacienteActual.idPaciente != idPaciente)
+            {
+                txtBuscar.Clear();
+                CargarPacientes(idPaciente);
+            }
+            if (pacienteActual == null || pacienteActual.idPaciente != idPaciente) return;
+            if (idCita <= 0) return;
+            tabPaciente.SelectedTab = tabEvolucion;
+            if (!SeleccionarCitaPorAtender(idCita))
+                Tema.Aviso(this, "Esa cita ya no está pendiente de atención");
         }
 
         /// <summary>Abre Pacientes ya filtrado (lo usa la búsqueda de la barra superior).</summary>
@@ -51,137 +87,208 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             if (!string.IsNullOrWhiteSpace(busqueda))
             {
                 txtBuscar.Text = busqueda;
-                btnBuscar_Click(btnBuscar, EventArgs.Empty);
+                CargarPacientes(0);
             }
         }
 
         // ================================================================ Lista
 
-        private void CargarCombos()
+        private bool CargarCombos()
         {
-            cboFiltroPrograma.Items.Add("Todos");
-            cboFiltroPrograma.Items.AddRange(DatosDemo.Programas);
-            cboFiltroPrograma.SelectedIndex = 0;
-            cboFiltroPrograma.SelectedIndexChanged += (s, e) => FiltrarPacientes();
-
-            cboTipoDoc.Items.AddRange(new object[] { "DNI", "RUT (Chile)", "Carnet de extranjería", "Pasaporte" });
-            cboTipoDoc.SelectedIndex = 0;
-            cboTipoDoc.SelectedIndexChanged += cboTipoDoc_SelectedIndexChanged;
-
-            cboPrograma.Items.AddRange(DatosDemo.Programas);
-            cboPrograma.SelectedIndexChanged += cboPrograma_SelectedIndexChanged;
-
-            cboConsOdontologo.Items.AddRange(DatosDemo.OdontologosCop);
-            cboPlDoctor.Items.AddRange(DatosDemo.OdontologosCorto);
-            foreach (object[] t in DatosDemo.Tratamientos) cboPlTratamiento.Items.Add(t[1]);
-
             dtpNacimiento.ValueChanged += (s, e) => CalcularEdad();
+            dtpNacimiento.CheckedChanged += (s, e) => CalcularEdad();
             txtBuscar.KeyDown += (s, e) =>
             {
-                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; btnBuscar_Click(btnBuscar, EventArgs.Empty); }
+                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; CargarPacientes(0); }
             };
             chkConsFirmado.CheckedChanged += (s, e) => MostrarEstadoConsentimiento();
             Tema.PintarEtiquetas(dgvPacientes, "colPrograma");
-        }
 
-        private void CargarPacientes()
-        {
-            // TODO (pendiente BD): leer pacientes desde la Capa de Negocio.
-            foreach (object[] p in DatosDemo.Pacientes) dgvPacientes.Rows.Add(p);
-            foreach (DataGridViewRow f in dgvPacientes.Rows)
+            List<clsTipoDocumento> tipos;
+            List<clsPrograma> programas;
+            List<clsOdontologo> odontologos;
+            List<clsTratamiento> tratamientos;
+            try
             {
-                if ((string)f.Cells[colHistoria.Index].Value == HistoriaEjemplo)
-                {
-                    dgvPacientes.CurrentCell = f.Cells[0];
-                    break;
-                }
+                tipos = negocio.mtdListarTiposDocumento();
+                programas = negocio.mtdListarProgramas();
+                odontologos = negocioOdontologo.mtdListarOdontologos().Where(o => o.activo).ToList();
+                tratamientos = negocioTratamiento.mtdListarTratamientos();
+                preguntas = negocio.mtdListarPreguntasAnamnesis();
             }
-        }
-
-        private void btnBuscar_Click(object sender, EventArgs e) { FiltrarPacientes(); }
-
-        private void FiltrarPacientes()
-        {
-            string texto = txtBuscar.Text.Trim().ToLowerInvariant();
-            string programa = Convert.ToString(cboFiltroPrograma.SelectedItem);
-            dgvPacientes.CurrentCell = null;
-            DataGridViewRow primera = null;
-
-            foreach (DataGridViewRow f in dgvPacientes.Rows)
+            catch (Exception ex)
             {
-                string historia = Convert.ToString(f.Cells[colHistoria.Index].Value);
-                string nombre = Convert.ToString(f.Cells[colPaciente.Index].Value);
-                bool coincide = texto == "" || historia.ToLowerInvariant().Contains(texto) || nombre.ToLowerInvariant().Contains(texto)
-                                || (historia == HistoriaEjemplo && "45872136".Contains(texto));
-                bool ok = coincide && (programa == "Todos" || Convert.ToString(f.Cells[colPrograma.Index].Value) == programa);
-                f.Visible = ok;
-                if (ok && primera == null) primera = f;
+                MostrarErrorBD("cargar los datos de los pacientes", ex);
+                return false;
             }
-            if (primera != null) dgvPacientes.CurrentCell = primera.Cells[0];
+
+            cboFiltroPrograma.Items.Add(TodosProgramas);
+            foreach (clsPrograma p in programas) cboFiltroPrograma.Items.Add(p);
+            cboFiltroPrograma.SelectedIndex = 0;
+            cboFiltroPrograma.SelectedIndexChanged += (s, e) => { if (!cargando) CargarPacientes(0); };
+
+            foreach (clsTipoDocumento t in tipos) cboTipoDoc.Items.Add(t);
+            cboTipoDoc.SelectedIndexChanged += cboTipoDoc_SelectedIndexChanged;
+            if (cboTipoDoc.Items.Count > 0) cboTipoDoc.SelectedIndex = 0;
+
+            foreach (clsPrograma p in programas) cboPrograma.Items.Add(p);
+
+            foreach (clsOdontologo o in odontologos)
+            {
+                cboConsOdontologo.Items.Add(o.NombreCompleto + " (COP " + o.numeroCOP + ")");
+                cboPlDoctor.Items.Add(o);
+                cboAtOdontologo.Items.Add(o);
+            }
+            foreach (clsTratamiento t in tratamientos) cboPlTratamiento.Items.Add(t);
+            return true;
         }
+
+        /// <summary>Busca con el texto y el programa de los filtros y deja seleccionado a <paramref name="idSeleccionar"/>.</summary>
+        private void CargarPacientes(int idSeleccionar)
+        {
+            int? idPrograma = (cboFiltroPrograma.SelectedItem as clsPrograma)?.idPrograma;
+            List<clsPaciente> lista;
+            try
+            {
+                lista = negocio.mtdBuscarPacientes(txtBuscar.Text, idPrograma);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD("buscar los pacientes", ex);
+                return;
+            }
+
+            cargando = true;
+            dgvPacientes.Rows.Clear();
+            DataGridViewRow seleccionar = null;
+            foreach (clsPaciente p in lista)
+            {
+                int i = dgvPacientes.Rows.Add(p.numeroHistoria, p.ApellidosNombres, p.programa);
+                dgvPacientes.Rows[i].Tag = p.idPaciente;
+                if (p.idPaciente == idSeleccionar || seleccionar == null) seleccionar = dgvPacientes.Rows[i];
+            }
+            if (seleccionar != null) dgvPacientes.CurrentCell = seleccionar.Cells[0];
+            cargando = false;
+
+            if (seleccionar != null) MostrarPaciente((int)seleccionar.Tag);
+            else LimpiarFicha();
+        }
+
+        private void btnBuscar_Click(object sender, EventArgs e) { CargarPacientes(0); }
 
         private void dgvPacientes_SelectionChanged(object sender, EventArgs e)
         {
-            if (cargando || dgvPacientes.CurrentRow == null) return;
-            DataGridViewRow f = dgvPacientes.CurrentRow;
-            string historia = Convert.ToString(f.Cells[colHistoria.Index].Value);
-            string[] partes = Convert.ToString(f.Cells[colPaciente.Index].Value).Split(',');
-            string apellidos = partes[0].Trim();
-            string nombres = partes.Length > 1 ? partes[1].Trim() : "";
-            MostrarPaciente(historia, nombres, apellidos, Convert.ToString(f.Cells[colPrograma.Index].Value));
+            if (cargando || dgvPacientes.CurrentRow == null || !(dgvPacientes.CurrentRow.Tag is int)) return;
+            int id = (int)dgvPacientes.CurrentRow.Tag;
+            if (pacienteActual == null || pacienteActual.idPaciente != id) MostrarPaciente(id);
+        }
+
+        /// <summary>Un paciente nuevo solo tiene la pestaña de datos hasta que se guarda.</summary>
+        private void tabPaciente_Selecting(object sender, TabControlCancelEventArgs e)
+        {
+            if (pacienteActual == null && e.TabPage != tabDatos && !cargando)
+            {
+                e.Cancel = true;
+                Tema.Aviso(this, "Guarde primero los datos del paciente");
+            }
         }
 
         // ===================================================== Datos personales
 
-        private void MostrarPaciente(string historia, string nombres, string apellidos, string programa)
+        private void MostrarPaciente(int idPaciente)
         {
-            bool ejemplo = historia == HistoriaEjemplo;
+            clsPaciente p;
+            List<clsRespuestaAnamnesis> respuestas;
+            List<clsAtencion> atenciones;
+            List<clsPlanDetalle> filasPlan;
+            List<clsCita> citasPorAtender;
+            string observacionesPlan;
+            try
+            {
+                p = negocio.mtdObtenerPaciente(idPaciente);
+                respuestas = negocio.mtdListarAnamnesis(idPaciente);
+                atenciones = negocio.mtdListarAtenciones(idPaciente);
+                citasPorAtender = negocioAtencion.mtdListarCitasPorAtender(idPaciente);
+                filasPlan = negocio.mtdListarPlan(idPaciente);
+                observacionesPlan = negocio.mtdObtenerObservacionesPlan(idPaciente);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD("abrir la ficha del paciente", ex);
+                return;
+            }
+            if (p == null)
+            {
+                MessageBox.Show("El paciente ya no existe.", "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            pacienteActual = p;
             cargando = true;
 
-            cboTipoDoc.SelectedIndex = 0;
-            txtNumDoc.Text = ejemplo ? "45872136" : "";
-            txtHistoria.Text = historia;
-            pnlReniecOk.Visible = ejemplo;
-            lblReniecOk.Text = "Datos verificados con RENIEC el 05/11/2026.";
-            txtNombres.Text = nombres;
-            txtApellidos.Text = apellidos;
-            dtpNacimiento.Value = ejemplo ? new DateTime(1992, 3, 14) : new DateTime(1990, 1, 1);
-            cboSexo.SelectedIndex = ejemplo ? 0 : -1;
-            txtTelefono.Text = ejemplo ? "956 302 118" : "";
-            txtCorreo.Text = ejemplo ? "mecastillo@correo.pe" : "";
-            txtDomicilio.Text = ejemplo ? "Av. Bolognesi 845, Tacna" : "";
-            txtMotivoConsulta.Text = ejemplo ? "Dolor al masticar en el lado superior derecho" : "";
-            cboPrograma.SelectedItem = programa;
+            Seleccionar<clsTipoDocumento>(cboTipoDoc, t => t.idTipoDocumento == p.idTipoDocumento);
+            txtNumDoc.Text = p.numeroDocumento;
+            txtHistoria.Text = p.numeroHistoria;
+            pnlReniecOk.Visible = p.fechaVerificacionReniec.HasValue;
+            if (p.fechaVerificacionReniec.HasValue)
+                lblReniecOk.Text = "Datos verificados con RENIEC el " + p.fechaVerificacionReniec.Value.ToString("dd/MM/yyyy") + ".";
+            txtNombres.Text = p.nombres;
+            txtApellidos.Text = p.apellidos;
+            dtpNacimiento.Value = p.fechaNacimiento ?? DateTime.Today;
+            dtpNacimiento.Checked = p.fechaNacimiento.HasValue;
+            cboSexo.SelectedIndex = p.sexo == "F" ? 0 : p.sexo == "M" ? 1 : -1;
+            txtTelefono.Text = p.telefono;
+            txtCorreo.Text = p.correo;
+            txtDomicilio.Text = p.direccion;
+            txtMotivoConsulta.Text = p.motivoConsulta;
+            Seleccionar<clsPrograma>(cboPrograma, x => x.idPrograma == p.idPrograma);
+            txtResponsable.Text = p.nombreResponsable;
+            txtDniResponsable.Text = p.dniResponsable;
+            CalcularEdad();
+
+            MostrarAnamnesis(respuestas, p);
+            LimpiarConsentimiento(p.NombreCompleto + " — " + p.numeroDocumento);
+            LimpiarOdontograma();
+            MostrarPlan(filasPlan, observacionesPlan);
+            MostrarEvolucion(atenciones);
+            LimpiarNuevaAtencion(citasPorAtender);
+            CargarImagenes();
+
+            cargando = false;
+            ActualizarAlertas();
+        }
+
+        /// <summary>Deja la ficha en blanco para un paciente nuevo.</summary>
+        private void LimpiarFicha()
+        {
+            pacienteActual = null;
+            cargando = true;
+
+            if (cboTipoDoc.Items.Count > 0) cboTipoDoc.SelectedIndex = 0;
+            txtNumDoc.Clear();
+            txtHistoria.Text = "Se genera al guardar";
+            pnlReniecOk.Visible = false;
+            txtNombres.Clear();
+            txtApellidos.Clear();
+            dtpNacimiento.Value = DateTime.Today;
+            dtpNacimiento.Checked = false;
+            cboSexo.SelectedIndex = -1;
+            txtTelefono.Clear();
+            txtCorreo.Clear();
+            txtDomicilio.Clear();
+            txtMotivoConsulta.Clear();
+            cboPrograma.SelectedIndex = cboPrograma.Items.Count > 0 ? 0 : -1;
             txtResponsable.Clear();
             txtDniResponsable.Clear();
             CalcularEdad();
 
-            // Anamnesis
-            CargarAnamnesis(ejemplo);
-
-            // Consentimiento
-            txtConsPaciente.Text = (nombres + " " + apellidos).Trim() + (ejemplo ? " — DNI 45872136" : "");
-            cboConsOdontologo.SelectedIndex = 0;
-            chkConsFirmado.Checked = ejemplo;
-            MostrarEstadoConsentimiento();
-
-            // Odontograma, plan, evolución e imágenes solo tienen datos de ejemplo para María Elena.
-            odontograma["inicial"] = ejemplo
-                ? new Dictionary<int, string> { { 14, "caries" }, { 36, "endodoncia" }, { 18, "ausente" }, { 48, "extraccion" }, { 26, "restaurado" } }
-                : new Dictionary<int, string>();
-            odontograma["final"] = new Dictionary<int, string>();
-            MostrarTipoOdontograma("inicial");
-
-            plan.Clear();
-            if (ejemplo) CargarPlanEjemplo();
-            DibujarPlan();
-
-            dgvHistoria.Visible = true;
-            dgvHistoria.Rows.Clear();
-            if (ejemplo) foreach (object[] fila in DatosDemo.Evolucion) dgvHistoria.Rows.Add(fila);
-
-            flpImagenes.Visible = true;
-            CargarImagenes(ejemplo);
+            MostrarAnamnesis(new List<clsRespuestaAnamnesis>(), null);
+            LimpiarConsentimiento("");
+            LimpiarOdontograma();
+            MostrarPlan(new List<clsPlanDetalle>(), "");
+            MostrarEvolucion(new List<clsAtencion>());
+            LimpiarNuevaAtencion(new List<clsCita>());
+            CargarImagenes();
 
             cargando = false;
             ActualizarAlertas();
@@ -189,19 +296,25 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void CalcularEdad()
         {
-            DateTime hoy = DatosDemo.Hoy, nac = dtpNacimiento.Value.Date;
-            int edad = hoy.Year - nac.Year;
-            if (hoy < nac.AddYears(edad)) edad--;
-            txtEdad.Text = edad + " años";
-            pnlApoderado.Visible = edad < 18;
+            if (!dtpNacimiento.Checked)
+            {
+                txtEdad.Text = "—";
+                pnlApoderado.Visible = false;
+                return;
+            }
+            int edad = new clsPaciente { fechaNacimiento = dtpNacimiento.Value.Date }.Edad(DateTime.Today) ?? 0;
+            txtEdad.Text = edad + (edad == 1 ? " año" : " años");
+            pnlApoderado.Visible = edad < clsPaciente_N.MayoriaEdad;
         }
 
         private void cboTipoDoc_SelectedIndexChanged(object sender, EventArgs e)
         {
-            bool dni = cboTipoDoc.SelectedIndex == 0;
-            txtNumDoc.MaxLength = dni ? 8 : 12;
-            string[] ayudas = { "8 dígitos", "12.345.678-9", "N.° de carnet", "N.° de pasaporte" };
-            txtNumDoc.PlaceholderText = ayudas[Math.Max(0, cboTipoDoc.SelectedIndex)];
+            clsTipoDocumento tipo = cboTipoDoc.SelectedItem as clsTipoDocumento;
+            bool dni = tipo != null && tipo.idTipoDocumento == clsTipoDocumento.DNI;
+            txtNumDoc.MaxLength = tipo != null ? tipo.longitudMax : 12;
+            string codigo = tipo != null ? tipo.codigo : "";
+            txtNumDoc.PlaceholderText = codigo == "DNI" ? "8 dígitos" : codigo == "RUT" ? "12.345.678-9"
+                                      : codigo == "CE" ? "N.° de carnet" : "N.° de pasaporte";
             if (!cargando) txtNumDoc.Clear();
             btnReniec.Enabled = dni;
             pnlReniecOk.Visible = false;
@@ -210,7 +323,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         private void btnReniec_Click(object sender, EventArgs e)
         {
             string dni = txtNumDoc.Text.Trim();
-            if (dni.Length != 8 || !EsNumero(dni))
+            if (dni.Length != 8 || !dni.All(char.IsDigit))
             {
                 Tema.Aviso(this, "El DNI debe tener 8 dígitos");
                 return;
@@ -221,74 +334,107 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             Tema.Aviso(this, "Consulta a RENIEC correcta");
         }
 
-        private static bool EsNumero(string s)
-        {
-            foreach (char c in s) if (!char.IsDigit(c)) return false;
-            return s.Length > 0;
-        }
-
-        private void cboPrograma_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            if (cargando || cboPrograma.SelectedItem == null) return;
-            if (dgvPacientes.CurrentRow != null)
-                dgvPacientes.CurrentRow.Cells[colPrograma.Index].Value = cboPrograma.SelectedItem;
-            Tema.Aviso(this, "Programa cambiado a " + cboPrograma.SelectedItem + ". El N.° de historia " + txtHistoria.Text + " se mantiene.");
-        }
-
         private void btnNuevo_Click(object sender, EventArgs e)
         {
             cargando = true;
             dgvPacientes.CurrentCell = null;
-            MostrarPaciente("", "", "", "General");
-            txtHistoria.Text = "Se genera al guardar";
             cargando = false;
+            LimpiarFicha();
             tabPaciente.SelectedTab = tabDatos;
             txtNumDoc.Focus();
         }
 
         private void btnGuardar_Click(object sender, EventArgs e)
         {
-            var obligatorios = new List<Control> { txtNumDoc, txtNombres, txtApellidos, txtTelefono, txtMotivoConsulta };
-            if (pnlApoderado.Visible) { obligatorios.Add(txtResponsable); obligatorios.Add(txtDniResponsable); }
-            foreach (Control c in obligatorios)
+            clsTipoDocumento tipo = cboTipoDoc.SelectedItem as clsTipoDocumento;
+            clsPrograma programa = cboPrograma.SelectedItem as clsPrograma;
+            var p = new clsPaciente
             {
-                if (c.Text.Trim() == "")
+                idPaciente = pacienteActual != null ? pacienteActual.idPaciente : 0,
+                idTipoDocumento = tipo != null ? tipo.idTipoDocumento : 0,
+                numeroDocumento = txtNumDoc.Text,
+                nombres = txtNombres.Text,
+                apellidos = txtApellidos.Text,
+                fechaNacimiento = dtpNacimiento.Checked ? dtpNacimiento.Value.Date : (DateTime?)null,
+                sexo = cboSexo.SelectedIndex == 0 ? "F" : cboSexo.SelectedIndex == 1 ? "M" : null,
+                telefono = txtTelefono.Text,
+                correo = txtCorreo.Text,
+                direccion = txtDomicilio.Text,
+                motivoConsulta = txtMotivoConsulta.Text,
+                idPrograma = programa != null ? programa.idPrograma : 0,
+                nombreResponsable = txtResponsable.Text,
+                dniResponsable = txtDniResponsable.Text,
+            };
+
+            bool nuevo = p.idPaciente == 0;
+            string mensaje;
+            try
+            {
+                if (!negocio.mtdGuardarPaciente(p, out mensaje))
                 {
-                    MessageBox.Show("Complete los campos obligatorios (*).", "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    c.Focus();
+                    MessageBox.Show(mensaje, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
             }
-            if (cboSexo.SelectedIndex < 0)
+            catch (Exception ex)
             {
-                MessageBox.Show("Seleccione el sexo del paciente.", "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MostrarErrorBD("guardar el paciente", ex);
                 return;
             }
 
-            // TODO (pendiente BD): guardar con la Capa de Negocio; el N.° de historia lo genera la base de datos.
-            string nombreLista = txtApellidos.Text.Trim() + ", " + txtNombres.Text.Trim();
-            if (dgvPacientes.CurrentRow == null)
+            CargarPacientes(p.idPaciente);
+            if (pacienteActual == null || pacienteActual.idPaciente != p.idPaciente)
             {
-                string historia = "HC-" + (519 + dgvPacientes.Rows.Count - DatosDemo.Pacientes.Length).ToString("00000");
-                int i = dgvPacientes.Rows.Add(historia, nombreLista, cboPrograma.SelectedItem ?? "General");
-                txtHistoria.Text = historia;
+                // Los filtros lo ocultaban: se quitan para mostrarlo.
                 cargando = true;
-                dgvPacientes.CurrentCell = dgvPacientes.Rows[i].Cells[0];
+                txtBuscar.Clear();
+                cboFiltroPrograma.SelectedIndex = 0;
                 cargando = false;
+                CargarPacientes(p.idPaciente);
             }
-            else
-            {
-                dgvPacientes.CurrentRow.Cells[colPaciente.Index].Value = nombreLista;
-            }
-            Tema.Aviso(this, "Paciente guardado");
+            Tema.Aviso(this, nuevo ? "Paciente registrado con la historia " + p.numeroHistoria : "Paciente guardado");
         }
 
         private void btnEliminar_Click(object sender, EventArgs e)
         {
-            if (dgvPacientes.CurrentRow == null) return;
-            if (MessageBox.Show("¿Eliminar al paciente seleccionado?", "DentoTacna", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            dgvPacientes.Rows.Remove(dgvPacientes.CurrentRow);
-            Tema.Aviso(this, "Paciente eliminado");
+            if (pacienteActual == null) return;
+            if (MessageBox.Show("¿Dar de baja a " + pacienteActual.NombreCompleto + " (" + pacienteActual.numeroHistoria + ")?\n\n" +
+                                "Deja de aparecer en la lista, pero sus citas, atenciones y pagos se conservan.",
+                                "DentoTacna", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            try
+            {
+                negocio.mtdDesactivarPaciente(pacienteActual.idPaciente);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD("dar de baja al paciente", ex);
+                return;
+            }
+            pacienteActual = null;
+            CargarPacientes(0);
+            Tema.Aviso(this, "Paciente dado de baja");
+        }
+
+        private static void Seleccionar<T>(ComboBox combo, Func<T, bool> coincide) where T : class
+        {
+            combo.SelectedIndex = -1;
+            for (int i = 0; i < combo.Items.Count; i++)
+            {
+                T item = combo.Items[i] as T;
+                if (item != null && coincide(item))
+                {
+                    combo.SelectedIndex = i;
+                    return;
+                }
+            }
+        }
+
+        private void MostrarErrorBD(string accion, Exception ex)
+        {
+            MessageBox.Show("No se pudo " + accion + ".\n\n" + ex.Message +
+                            "\n\nRevise que la base de datos esté creada y la cadena \"DentoTacnaDB\" de App.config.",
+                            "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         // ============================================================ Anamnesis
@@ -298,15 +444,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         private readonly List<Guna2TextBox> detalles = new List<Guna2TextBox>();
         private readonly List<Panel> filasAnamnesis = new List<Panel>();
 
+        /// <summary>Una fila SÍ/NO por cada pregunta activa de dbo.PreguntaAnamnesis.</summary>
         private void CrearAnamnesis()
         {
-            string[] ayudas = new string[DatosDemo.Anamnesis.Length];
-            ayudas[10] = "¿A qué medicamento?";
-            ayudas[11] = "¿Qué medicamento y dosis?";
-
             pnlPreguntas.SuspendLayout();
-            for (int i = 0; i < DatosDemo.Anamnesis.Length; i++)
+            for (int i = 0; i < preguntas.Count; i++)
             {
+                clsPreguntaAnamnesis q = preguntas[i];
                 var fila = new Panel { Location = new Point(0, i * 36), Size = new Size(pnlPreguntas.ClientSize.Width, 36), BackColor = Color.White, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
                 fila.Paint += (s, e) =>
                 {
@@ -314,10 +458,11 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                         e.Graphics.DrawLine(pen, 0, ((Panel)s).Height - 1, ((Panel)s).Width, ((Panel)s).Height - 1);
                 };
                 var n = new Label { Text = (i + 1) + ".", Location = new Point(6, 9), Size = new Size(26, 17), ForeColor = Tema.Suave, TextAlign = ContentAlignment.TopRight, BackColor = Color.Transparent };
-                var preg = new Label { Text = DatosDemo.Anamnesis[i], Location = new Point(38, 9), AutoSize = true, ForeColor = Tema.Texto, BackColor = Color.Transparent };
+                var preg = new Label { Text = q.pregunta, Location = new Point(38, 9), AutoSize = true, ForeColor = Tema.Texto, BackColor = Color.Transparent };
                 var si = new Guna2RadioButton { Text = "SÍ", Location = new Point(350, 8), AutoSize = true };
                 var no = new Guna2RadioButton { Text = "NO", Location = new Point(410, 8), AutoSize = true, Checked = true };
-                var det = new Guna2TextBox { Location = new Point(476, 3), Size = new Size(fila.Width - 486, 30), PlaceholderText = ayudas[i] ?? "Detalle (opcional)", Enabled = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+                string ayuda = string.IsNullOrEmpty(q.textoAyuda) ? "Detalle (opcional)" : q.textoAyuda;
+                var det = new Guna2TextBox { Location = new Point(476, 3), Size = new Size(fila.Width - 486, 30), PlaceholderText = ayuda, MaxLength = 200, Enabled = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
                 si.CheckedChanged += (s, e) => ActualizarAlertas();
                 det.TextChanged += (s, e) => ActualizarAlertas();
 
@@ -330,49 +475,83 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             pnlPreguntas.ResumeLayout();
             Tema.Aplicar(pnlPreguntas);
+            txtOtros.MaxLength = 500;
             txtOtros.TextChanged += (s, e) => ActualizarAlertas();
         }
 
-        private void CargarAnamnesis(bool ejemplo)
+        private void MostrarAnamnesis(List<clsRespuestaAnamnesis> respuestas, clsPaciente p)
         {
-            for (int i = 0; i < respuestasSi.Count; i++)
+            for (int i = 0; i < preguntas.Count; i++)
             {
-                bool si = ejemplo && (i == 0 || i == 10);
+                clsRespuestaAnamnesis r = respuestas.FirstOrDefault(x => x.idPregunta == preguntas[i].idPregunta);
+                bool si = r != null && r.respuesta;
                 respuestasSi[i].Checked = si;
                 respuestasNo[i].Checked = !si;
-                detalles[i].Text = ejemplo && i == 10 ? "Penicilina" : "";
+                detalles[i].Text = r != null ? r.detalle : "";
             }
-            txtOtros.Clear();
-            lblUltimaAnamnesis.Text = ejemplo ? "Última actualización: 05/11/2026 · Dr. M. Quispe" : "Sin registrar";
+            txtOtros.Text = p != null ? p.anamnesisOtros : "";
+            MostrarUltimaAnamnesis(p != null ? p.fechaAnamnesis : null, p != null ? p.odontologoAnamnesis : null);
+        }
+
+        private void MostrarUltimaAnamnesis(DateTime? fecha, string odontologo)
+        {
+            lblUltimaAnamnesis.Text = fecha == null ? "Sin registrar"
+                : "Última actualización: " + fecha.Value.ToString("dd/MM/yyyy HH:mm") +
+                  (string.IsNullOrEmpty(odontologo) ? "" : " · " + odontologo);
+        }
+
+        /// <summary>Lo que está marcado en pantalla (una respuesta por pregunta).</summary>
+        private List<clsRespuestaAnamnesis> RespuestasEnPantalla()
+        {
+            var lista = new List<clsRespuestaAnamnesis>();
+            for (int i = 0; i < preguntas.Count; i++)
+            {
+                lista.Add(new clsRespuestaAnamnesis
+                {
+                    idPregunta = preguntas[i].idPregunta,
+                    respuesta = respuestasSi[i].Checked,
+                    detalle = detalles[i].Text,
+                });
+            }
+            return lista;
         }
 
         /// <summary>Lo marcado SÍ en la anamnesis se muestra como alerta roja arriba de la ficha.</summary>
         private void ActualizarAlertas()
         {
             if (cargando) return;
-            var lista = new List<string>();
-            for (int i = 0; i < respuestasSi.Count; i++)
+            for (int i = 0; i < preguntas.Count; i++)
             {
                 bool si = respuestasSi[i].Checked;
                 detalles[i].Enabled = si;
                 filasAnamnesis[i].BackColor = si ? Tema.Bad50 : Color.White;
-                if (!si) continue;
-
-                string det = detalles[i].Text.Trim();
-                if (i == 10) lista.Add("alergia a " + (det == "" ? "medicamento" : det.ToLowerInvariant()));
-                else if (i == 11) lista.Add("toma " + (det == "" ? "medicamento" : det.ToLowerInvariant()));
-                else lista.Add(DatosDemo.Anamnesis[i].ToLowerInvariant() + (det == "" ? "" : " (" + det + ")"));
             }
-            if (txtOtros.Text.Trim() != "") lista.Add(txtOtros.Text.Trim());
-
-            pnlAlertas.Visible = lista.Count > 0;
-            lblAlertas.Text = string.Join(" · ", lista);
+            string alertas = clsPaciente_N.mtdTextoAlertas(preguntas, RespuestasEnPantalla(), txtOtros.Text);
+            pnlAlertas.Visible = alertas != "";
+            lblAlertas.Text = alertas;
         }
 
         private void btnGuardarAnamnesis_Click(object sender, EventArgs e)
         {
-            // TODO (pendiente BD): guardar respuestas en PacienteAntecedente.
-            lblUltimaAnamnesis.Text = "Última actualización: " + DateTime.Now.ToString("dd/MM/yyyy") + " · " + "usuario actual";
+            if (pacienteActual == null) return;
+            string mensaje;
+            try
+            {
+                if (!negocio.mtdGuardarAnamnesis(pacienteActual.idPaciente, preguntas, RespuestasEnPantalla(), txtOtros.Text, out mensaje))
+                {
+                    MessageBox.Show(mensaje, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD("guardar la anamnesis", ex);
+                return;
+            }
+            pacienteActual.anamnesisOtros = txtOtros.Text.Trim();
+            pacienteActual.fechaAnamnesis = DateTime.Now;
+            pacienteActual.odontologoAnamnesis = null;
+            MostrarUltimaAnamnesis(pacienteActual.fechaAnamnesis, null);
             Tema.Aviso(this, "Anamnesis guardada");
         }
 
@@ -488,7 +667,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             EstiloSegmento(btnOdoInicial, tipo == "inicial");
             EstiloSegmento(btnOdoFinal, tipo == "final");
             lblOdoInfo.Text = tipo == "inicial"
-                ? (odontograma["inicial"].Count > 0 ? "Inicial · 05/11/2026 · Dr. M. Quispe" : "Inicial · sin registrar")
+                ? (odontograma["inicial"].Count > 0 ? "Inicial · sin guardar" : "Inicial · sin registrar")
                 : "Final · se completa al terminar el tratamiento";
             pnlDientes.Invalidate();
         }
@@ -715,16 +894,29 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             });
         }
 
-        // ================================================== Plan de tratamiento
-
-        private class ItemPlan
+        /// <summary>El consentimiento aún no se guarda en la BD: se deja en blanco al cambiar de paciente.</summary>
+        private void LimpiarConsentimiento(string paciente)
         {
-            public string Fecha, Doctor, Tratamiento;
-            public decimal Total, Cuenta;
-            public bool Firma;
+            txtConsPaciente.Text = paciente;
+            cboConsOdontologo.SelectedIndex = cboConsOdontologo.Items.Count > 0 ? 0 : -1;
+            foreach (Guna2TextBox t in new[] { txtConsDiagnostico, txtConsProcedimiento, txtConsRiesgos, txtConsAlternativas, txtConsConsecuencias })
+                t.Clear();
+            foreach (Guna2CheckBox c in new[] { chkDeclExplicacion, chkDeclFotos, chkDeclPresupuesto, chkConsFirmado })
+                c.Checked = false;
+            MostrarEstadoConsentimiento();
         }
 
-        private readonly List<ItemPlan> plan = new List<ItemPlan>();
+        /// <summary>El odontograma aún no se guarda en la BD: empieza vacío para cada paciente.</summary>
+        private void LimpiarOdontograma()
+        {
+            odontograma["inicial"] = new Dictionary<int, string>();
+            odontograma["final"] = new Dictionary<int, string>();
+            MostrarTipoOdontograma("inicial");
+        }
+
+        // ================================================== Plan de tratamiento
+
+        private List<clsPlanDetalle> plan = new List<clsPlanDetalle>();
 
         private void PrepararPlan()
         {
@@ -740,36 +932,40 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             };
             cboPlTratamiento.SelectedIndexChanged += (s, e) =>
             {
-                if (cboPlTratamiento.SelectedIndex < 0) return;
-                txtPlTotal.Text = ((decimal)DatosDemo.Tratamientos[cboPlTratamiento.SelectedIndex][3]).ToString("0.00");
+                clsTratamiento t = cboPlTratamiento.SelectedItem as clsTratamiento;
+                if (t == null) return;
+                txtPlTotal.Text = t.precio.ToString("0.00");
                 CalcularSaldoPlan();
             };
             txtPlTotal.TextChanged += (s, e) => CalcularSaldoPlan();
-            txtPlCuenta.TextChanged += (s, e) => CalcularSaldoPlan();
-            cboPlDoctor.SelectedIndex = 0;
-            cboPlTratamiento.SelectedIndex = 1;
-            dtpPlFecha.Value = DatosDemo.Hoy;
+            txtPlanDesc.MaxLength = 500;
+            txtPlPieza.MaxLength = 2;
+            if (cboPlDoctor.Items.Count > 0) cboPlDoctor.SelectedIndex = 0;
+            dtpPlFecha.Value = DateTime.Today;
+            CalcularSaldoPlan();
         }
 
-        private void CargarPlanEjemplo()
+        private void MostrarPlan(List<clsPlanDetalle> filas, string observaciones)
         {
-            plan.Add(new ItemPlan { Fecha = "12/09/2026", Doctor = "Dr. M. Quispe", Tratamiento = "Endodoncia molar — pieza 36", Total = 450, Cuenta = 450, Firma = true });
-            plan.Add(new ItemPlan { Fecha = "05/11/2026", Doctor = "Dr. M. Quispe", Tratamiento = "Radiografía periapical — pieza 14", Total = 35, Cuenta = 0, Firma = true });
-            plan.Add(new ItemPlan { Fecha = "22/11/2026", Doctor = "Dr. M. Quispe", Tratamiento = "Resina compuesta — pieza 14", Total = 180, Cuenta = 0, Firma = true });
-            plan.Add(new ItemPlan { Fecha = "—", Doctor = "Dr. M. Quispe", Tratamiento = "Corona de porcelana — pieza 36", Total = 950, Cuenta = 0, Firma = false });
+            plan = filas;
+            txtPlanDesc.Text = observaciones;
+            DibujarPlan();
         }
 
         private void DibujarPlan()
         {
             dgvPlan.Rows.Clear();
             decimal total = 0, cuenta = 0;
-            foreach (var p in plan)
+            foreach (clsPlanDetalle p in plan)
             {
-                decimal saldo = p.Total - p.Cuenta;
-                total += p.Total;
-                cuenta += p.Cuenta;
-                dgvPlan.Rows.Add(p.Fecha, p.Doctor, p.Tratamiento, Tema.Dinero(p.Total), Tema.Dinero(p.Cuenta),
-                    saldo > 0 ? Tema.Dinero(saldo) : "Pagado", p.Firma ? "Sí" : "No", saldo > 0 ? "Abonar" : "");
+                total += p.precio;
+                cuenta += p.aCuenta;
+                string tratamiento = p.tratamiento + (string.IsNullOrEmpty(p.piezaDental) ? "" : " — pieza " + p.piezaDental);
+                dgvPlan.Rows.Add(p.fecha.HasValue ? p.fecha.Value.ToString("dd/MM/yyyy") : "—",
+                                 string.IsNullOrEmpty(p.odontologo) ? "—" : p.odontologo,
+                                 tratamiento, Tema.Dinero(p.precio), Tema.Dinero(p.aCuenta),
+                                 p.saldo > 0 ? Tema.Dinero(p.saldo) : "Pagado", p.firmaPaciente ? "Sí" : "No",
+                                 p.saldo > 0 ? "Abonar" : "");
             }
             dgvPlan.ClearSelection();
             lblTotalPlan.Text = "Total: " + Tema.Dinero(total);
@@ -799,71 +995,179 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             e.Handled = true;
         }
 
+        /// <summary>Los pagos se registran en el módulo Pagos (emite el recibo con método y N.° de operación).</summary>
         private void dgvPlan_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex != colPlanAbonar.Index || e.RowIndex >= plan.Count) return;
-            ItemPlan item = plan[e.RowIndex];
-            decimal saldo = item.Total - item.Cuenta;
-            if (saldo <= 0) return;
-
-            decimal? monto = Tema.PedirMonto(this, "Monto a cuenta para \"" + item.Tratamiento + "\" (saldo " + Tema.Dinero(saldo) + "):", saldo);
-            if (monto == null) return;
-            item.Cuenta = Math.Min(item.Total, item.Cuenta + monto.Value);
-            DibujarPlan();
-            Tema.Aviso(this, "Pago a cuenta registrado: " + Tema.Dinero(monto.Value));
+            clsPlanDetalle item = plan[e.RowIndex];
+            if (item.saldo <= 0) return;
+            MessageBox.Show("El saldo de \"" + item.tratamiento + "\" es " + Tema.Dinero(item.saldo) + ".\n\n" +
+                            "Registre el pago a cuenta en el módulo Pagos: ahí se elige el método de pago y se emite el recibo.",
+                            "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void CalcularSaldoPlan()
         {
-            txtPlSaldo.Text = (Tema.Numero(txtPlTotal.Text) - Tema.Numero(txtPlCuenta.Text)).ToString("0.00");
+            txtPlSaldo.Text = Tema.Numero(txtPlTotal.Text).ToString("0.00");
         }
 
         private void btnAgregarPlan_Click(object sender, EventArgs e)
         {
-            decimal total = Tema.Numero(txtPlTotal.Text);
-            if (total <= 0 || cboPlTratamiento.SelectedIndex < 0 || cboPlDoctor.SelectedIndex < 0)
+            if (pacienteActual == null) return;
+            clsOdontologo doctor = cboPlDoctor.SelectedItem as clsOdontologo;
+            clsTratamiento tratamiento = cboPlTratamiento.SelectedItem as clsTratamiento;
+            var d = new clsPlanDetalle
             {
-                Tema.Aviso(this, "Ingresa el doctor, el tratamiento y el total");
+                idPaciente = pacienteActual.idPaciente,
+                idOdontologo = doctor != null ? doctor.idOdontologo : (int?)null,
+                idTratamiento = tratamiento != null ? tratamiento.idTratamiento : 0,
+                fecha = dtpPlFecha.Value.Date,
+                piezaDental = txtPlPieza.Text,
+                precio = Tema.Numero(txtPlTotal.Text),
+                firmaPaciente = chkPlFirma.Checked,
+            };
+
+            string mensaje;
+            try
+            {
+                if (!negocio.mtdAgregarDetallePlan(d, txtPlanDesc.Text, out mensaje))
+                {
+                    MessageBox.Show(mensaje, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                MostrarPlan(negocio.mtdListarPlan(pacienteActual.idPaciente), txtPlanDesc.Text.Trim());
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD("agregar el tratamiento al plan", ex);
                 return;
             }
-            string pieza = txtPlPieza.Text.Trim();
-            plan.Add(new ItemPlan
-            {
-                Fecha = dtpPlFecha.Value.ToString("dd/MM/yyyy"),
-                Doctor = Convert.ToString(cboPlDoctor.SelectedItem),
-                Tratamiento = cboPlTratamiento.Text + (pieza == "" ? "" : " — pieza " + pieza),
-                Total = total,
-                Cuenta = Math.Min(Tema.Numero(txtPlCuenta.Text), total),
-                Firma = chkPlFirma.Checked
-            });
-            DibujarPlan();
             txtPlPieza.Clear();
-            txtPlCuenta.Text = "0.00";
             chkPlFirma.Checked = false;
             Tema.Aviso(this, "Tratamiento agregado al plan");
         }
 
         // ============================================================ Evolución
 
-        private void CargarEvolucion()
+        private void MostrarEvolucion(List<clsAtencion> atenciones)
         {
             dgvHistoria.Rows.Clear();
+            foreach (clsAtencion a in atenciones)
+            {
+                string diagnostico = a.diagnostico + (string.IsNullOrEmpty(a.piezaDental) ? "" : " (pieza " + a.piezaDental + ")");
+                dgvHistoria.Rows.Add(a.fecha.ToString("dd/MM/yyyy"), a.odontologo, a.motivo, diagnostico, a.procedimiento);
+            }
+            dgvHistoria.ClearSelection();
         }
 
-        private void btnAgregarAtencion_Click(object sender, EventArgs e)
+        /// <summary>Elemento del combo de citas por atender.</summary>
+        private sealed class CitaPorAtender
         {
-            if (txtMotivo.Text.Trim() == "" || txtDiagnostico.Text.Trim() == "")
+            public clsCita Cita;
+            public override string ToString()
             {
-                MessageBox.Show("Ingrese el motivo y el diagnóstico.", "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                string dia = Cita.fecha.Date == DateTime.Today ? "Hoy" : Cita.fecha.ToString("dd/MM/yyyy");
+                return dia + " " + Cita.hora.ToString(@"hh\:mm") + " · " + Cita.tratamiento + " · " + Cita.odontologo;
             }
-            // TODO (pendiente BD): guardar en la tabla Atencion con el odontólogo del usuario actual.
-            dgvHistoria.Rows.Insert(0, DateTime.Now.ToString("dd/MM/yyyy"), "Dr. M. Quispe", txtMotivo.Text.Trim(),
-                txtDiagnostico.Text.Trim(), txtProcedimiento.Text.Trim());
+        }
+
+        private const string SinCita = "Sin cita (atención directa)";
+
+        private void PrepararAtencion()
+        {
+            txtMotivo.MaxLength = 200;
+            txtDiagnostico.MaxLength = 300;
+            txtProcedimiento.MaxLength = 1000;
+            cboAtCita.SelectedIndexChanged += (s, e) =>
+            {
+                CitaPorAtender item = cboAtCita.SelectedItem as CitaPorAtender;
+                if (item == null) return;
+                // Se propone lo de la cita; el odontólogo puede corregirlo antes de guardar.
+                Seleccionar<clsOdontologo>(cboAtOdontologo, o => o.idOdontologo == item.Cita.idOdontologo);
+                txtAtPieza.Text = clsPaciente_N.EsPiezaFdi(item.Cita.piezaDental ?? "") ? item.Cita.piezaDental : "";
+                if (txtMotivo.Text.Trim() == "") txtMotivo.Text = item.Cita.tratamiento;
+            };
+        }
+
+        /// <summary>Llena el combo de citas pendientes y deja el formulario de nueva atención en blanco.</summary>
+        /// <param name="idCita">Cita a dejar seleccionada (0 = la primera de hoy, si hay).</param>
+        private void LimpiarNuevaAtencion(List<clsCita> citas, int idCita = 0)
+        {
             txtMotivo.Clear();
             txtDiagnostico.Clear();
             txtProcedimiento.Clear();
-            Tema.Aviso(this, "Atención agregada");
+            txtAtPieza.Clear();
+            cboAtOdontologo.SelectedIndex = -1;
+
+            cboAtCita.Items.Clear();
+            cboAtCita.Items.Add(SinCita);
+            int elegir = 0;
+            foreach (clsCita c in citas)
+            {
+                int i = cboAtCita.Items.Add(new CitaPorAtender { Cita = c });
+                if (idCita != 0 ? c.idCita == idCita : (elegir == 0 && c.fecha.Date == DateTime.Today)) elegir = i;
+            }
+            cboAtCita.SelectedIndex = elegir;
+            if (elegir == 0 && cboAtOdontologo.Items.Count > 0) cboAtOdontologo.SelectedIndex = 0;
+        }
+
+        /// <summary>Deja seleccionada una cita en el formulario de nueva atención (true si estaba pendiente).</summary>
+        public bool SeleccionarCitaPorAtender(int idCita)
+        {
+            for (int i = 0; i < cboAtCita.Items.Count; i++)
+            {
+                CitaPorAtender item = cboAtCita.Items[i] as CitaPorAtender;
+                if (item != null && item.Cita.idCita == idCita)
+                {
+                    cboAtCita.SelectedIndex = i;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Guarda la atención en la historia clínica. Si se eligió una cita, esa cita queda como
+        /// Atendida en la misma transacción (o se guardan las dos cosas o ninguna).
+        /// </summary>
+        private void btnAgregarAtencion_Click(object sender, EventArgs e)
+        {
+            if (pacienteActual == null) return;
+            CitaPorAtender item = cboAtCita.SelectedItem as CitaPorAtender;
+            clsOdontologo doctor = cboAtOdontologo.SelectedItem as clsOdontologo;
+            var a = new clsAtencion
+            {
+                idPaciente = pacienteActual.idPaciente,
+                idOdontologo = doctor != null ? doctor.idOdontologo : 0,
+                idCita = item != null ? item.Cita.idCita : (int?)null,
+                fecha = item != null ? item.Cita.fecha.Date : DateTime.Today,
+                piezaDental = txtAtPieza.Text,
+                motivo = txtMotivo.Text,
+                diagnostico = txtDiagnostico.Text,
+                procedimiento = txtProcedimiento.Text,
+            };
+
+            string mensaje;
+            List<clsAtencion> atenciones;
+            List<clsCita> citas;
+            try
+            {
+                if (!negocioAtencion.mtdRegistrarAtencion(a, out mensaje))
+                {
+                    MessageBox.Show(mensaje, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                atenciones = negocio.mtdListarAtenciones(pacienteActual.idPaciente);
+                citas = negocioAtencion.mtdListarCitasPorAtender(pacienteActual.idPaciente);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD("registrar la atención", ex);
+                return;
+            }
+            MostrarEvolucion(atenciones);
+            LimpiarNuevaAtencion(citas);
+            Tema.Aviso(this, item != null ? "Atención registrada y cita marcada como atendida" : "Atención registrada");
         }
 
         // ============================================================= Imágenes

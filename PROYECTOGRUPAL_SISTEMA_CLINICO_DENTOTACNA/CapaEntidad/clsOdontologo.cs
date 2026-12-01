@@ -20,5 +20,8 @@
         {
             get { return (nombres + " " + apellidos).Trim(); }
         }
+
+        /// <summary>Texto para los combos.</summary>
+        public override string ToString() { return NombreCompleto; }
     }
 }

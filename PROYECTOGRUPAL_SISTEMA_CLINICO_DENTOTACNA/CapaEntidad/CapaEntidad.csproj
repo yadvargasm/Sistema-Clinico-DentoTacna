@@ -44,6 +44,12 @@
     <Compile Include="clsOdontologo.cs" />
     <Compile Include="clsRespuestaAsistente.cs" />
     <Compile Include="clsTratamiento.cs" />
+    <Compile Include="clsCita.cs" />
+    <Compile Include="clsPanel.cs" />
+    <Compile Include="clsPaciente.cs" />
+    <Compile Include="clsAnamnesis.cs" />
+    <Compile Include="clsAtencion.cs" />
+    <Compile Include="clsPlanDetalle.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

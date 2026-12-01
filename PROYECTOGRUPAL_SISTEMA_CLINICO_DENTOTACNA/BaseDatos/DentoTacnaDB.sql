@@ -785,6 +785,614 @@ BEGIN
 END
 GO
 
+-- Citas y Pacientes: las tablas tienen columnas calculadas PERSISTED (NumeroHistoria, NumeroRecibo),
+-- así que los procedimientos deben crearse con QUOTED_IDENTIFIER ON (SSMS ya lo usa; con sqlcmd use -I).
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
+-- --------------------------------------------------------------- Citas
+
+-- Citas que se cruzan con un horario propuesto.
+-- Hay cruce cuando el MISMO odontólogo o el MISMO paciente ya tiene una cita que se superpone,
+-- usando la duración del tratamiento (ej. una endodoncia de 90 min a las 09:00 ocupa hasta las 10:30).
+-- Las citas cuyo estado no ocupa horario (Cancelada) no cuentan. @IdCita = la cita que se edita (NULL si es nueva).
+CREATE OR ALTER FUNCTION dbo.fn_CrucesCita
+(
+    @IdCita         INT,
+    @IdPaciente     INT,
+    @IdOdontologo   INT,
+    @IdTratamiento  INT,
+    @Fecha          DATE,
+    @Hora           TIME(0)
+)
+RETURNS TABLE
+AS
+RETURN
+    SELECT  c.IdCita,
+            c.Hora,
+            DATEADD(MINUTE, t.DuracionMin, c.Hora)                   AS HoraFin,
+            CASE WHEN c.IdOdontologo = @IdOdontologo THEN 'O' ELSE 'P' END AS Tipo,  -- O = odontólogo ocupado, P = paciente ocupado
+            p.Nombres + N' ' + p.Apellidos                           AS Paciente,
+            o.Nombres + N' ' + o.Apellidos                           AS Odontologo
+    FROM    dbo.Cita c
+    JOIN    dbo.EstadoCita  e ON e.IdEstadoCita  = c.IdEstadoCita
+    JOIN    dbo.Tratamiento t ON t.IdTratamiento = c.IdTratamiento
+    JOIN    dbo.Paciente    p ON p.IdPaciente    = c.IdPaciente
+    JOIN    dbo.Odontologo  o ON o.IdOdontologo  = c.IdOdontologo
+    CROSS APPLY (SELECT DATEDIFF(MINUTE, CAST('00:00' AS TIME(0)), @Hora) AS Inicio,
+                        DATEDIFF(MINUTE, CAST('00:00' AS TIME(0)), @Hora)
+                        + (SELECT DuracionMin FROM dbo.Tratamiento WHERE IdTratamiento = @IdTratamiento) AS Fin) n
+    WHERE   c.Fecha = @Fecha
+      AND   e.OcupaHorario = 1
+      AND   (@IdCita IS NULL OR c.IdCita <> @IdCita)
+      AND   (c.IdOdontologo = @IdOdontologo OR c.IdPaciente = @IdPaciente)
+      AND   DATEDIFF(MINUTE, CAST('00:00' AS TIME(0)), c.Hora) < n.Fin
+      AND   n.Inicio < DATEDIFF(MINUTE, CAST('00:00' AS TIME(0)), c.Hora) + t.DuracionMin;
+GO
+
+-- Filtros opcionales: NULL = sin filtrar.
+CREATE OR ALTER PROCEDURE dbo.USP_ListarCitas
+    @Fecha         DATE    = NULL,
+    @IdOdontologo  INT     = NULL,
+    @IdEstadoCita  TINYINT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  v.IdCita, v.Fecha, v.Hora, v.IdPaciente, v.NumeroHistoria, v.Paciente, v.Telefono,
+            v.IdTratamiento, v.Tratamiento, c.PiezaDental, v.DuracionMin,
+            v.IdOdontologo, v.Odontologo, v.IdEstadoCita, v.Estado, v.Observaciones,
+            v.RecordarDiaAntes, v.MostrarEnPanel, v.Recordatorio
+    FROM    dbo.vw_Citas v
+    JOIN    dbo.Cita c ON c.IdCita = v.IdCita
+    WHERE   (@Fecha        IS NULL OR v.Fecha        = @Fecha)
+      AND   (@IdOdontologo IS NULL OR v.IdOdontologo = @IdOdontologo)
+      AND   (@IdEstadoCita IS NULL OR v.IdEstadoCita = @IdEstadoCita)
+    ORDER BY v.Fecha, v.Hora, v.Odontologo;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_ListarEstadosCita
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT IdEstadoCita, Nombre, OcupaHorario FROM dbo.EstadoCita ORDER BY Orden;
+END
+GO
+
+-- Pacientes activos para elegir en una cita.
+CREATE OR ALTER PROCEDURE dbo.USP_ListarPacientesActivos
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdPaciente, NumeroHistoria, Nombres, Apellidos, NumeroDocumento, Telefono
+    FROM    dbo.Paciente
+    WHERE   Activo = 1
+    ORDER BY Apellidos, Nombres;
+END
+GO
+
+-- Primera cita que se cruza con el horario propuesto (vacío si el horario está libre).
+-- La Capa de Negocio lo usa para dar un mensaje claro; Registrar/Actualizar lo vuelven a validar.
+CREATE OR ALTER PROCEDURE dbo.USP_BuscarCruceCita
+    @IdCita         INT = NULL,
+    @IdPaciente     INT,
+    @IdOdontologo   INT,
+    @IdTratamiento  INT,
+    @Fecha          DATE,
+    @Hora           TIME(0)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (1) IdCita, Hora, HoraFin, Tipo, Paciente, Odontologo
+    FROM   dbo.fn_CrucesCita(@IdCita, @IdPaciente, @IdOdontologo, @IdTratamiento, @Fecha, @Hora)
+    ORDER BY CASE Tipo WHEN 'O' THEN 0 ELSE 1 END, Hora;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_RegistrarCita
+    @IdPaciente         INT,
+    @IdOdontologo       INT,
+    @IdTratamiento      INT,
+    @PiezaDental        VARCHAR(10)   = NULL,
+    @Fecha              DATE,
+    @Hora               TIME(0),
+    @IdEstadoCita       TINYINT       = 1,
+    @Observaciones      NVARCHAR(500) = NULL,
+    @RecordarDiaAntes   BIT           = 1,
+    @MostrarEnPanel     BIT           = 1,
+    @IdUsuarioRegistro  INT           = NULL,
+    @IdCita             INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+        -- Un solo candado para la agenda: dos recepcionistas no pueden reservar el mismo horario a la vez.
+        EXEC sp_getapplock @Resource = 'DentoTacna_Agenda', @LockMode = 'Exclusive', @LockOwner = 'Transaction';
+
+        IF EXISTS (SELECT 1 FROM dbo.EstadoCita WHERE IdEstadoCita = @IdEstadoCita AND OcupaHorario = 1)
+           AND EXISTS (SELECT 1 FROM dbo.fn_CrucesCita(NULL, @IdPaciente, @IdOdontologo, @IdTratamiento, @Fecha, @Hora))
+            THROW 50001, N'El horario se cruza con otra cita del odontólogo o del paciente.', 1;
+
+        INSERT INTO dbo.Cita (IdPaciente, IdOdontologo, IdTratamiento, PiezaDental, Fecha, Hora, IdEstadoCita,
+                              Observaciones, RecordarDiaAntes, MostrarEnPanel, IdUsuarioRegistro)
+        VALUES (@IdPaciente, @IdOdontologo, @IdTratamiento, @PiezaDental, @Fecha, @Hora, @IdEstadoCita,
+                @Observaciones, @RecordarDiaAntes, @MostrarEnPanel, @IdUsuarioRegistro);
+        SET @IdCita = SCOPE_IDENTITY();
+    COMMIT TRANSACTION;
+END
+GO
+
+-- Si cambia la fecha o la hora es una reprogramación: el recordatorio vuelve a quedar pendiente.
+CREATE OR ALTER PROCEDURE dbo.USP_ActualizarCita
+    @IdCita             INT,
+    @IdPaciente         INT,
+    @IdOdontologo       INT,
+    @IdTratamiento      INT,
+    @PiezaDental        VARCHAR(10)   = NULL,
+    @Fecha              DATE,
+    @Hora               TIME(0),
+    @IdEstadoCita       TINYINT,
+    @Observaciones      NVARCHAR(500) = NULL,
+    @RecordarDiaAntes   BIT,
+    @MostrarEnPanel     BIT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+        EXEC sp_getapplock @Resource = 'DentoTacna_Agenda', @LockMode = 'Exclusive', @LockOwner = 'Transaction';
+
+        IF NOT EXISTS (SELECT 1 FROM dbo.Cita WHERE IdCita = @IdCita)
+            THROW 50003, N'La cita ya no existe.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.Cita
+                   WHERE IdCita = @IdCita AND IdEstadoCita = 5   -- Atendida
+                     AND (Fecha <> @Fecha OR Hora <> @Hora))
+            THROW 50002, N'Una cita atendida no se puede reprogramar.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.EstadoCita WHERE IdEstadoCita = @IdEstadoCita AND OcupaHorario = 1)
+           AND EXISTS (SELECT 1 FROM dbo.fn_CrucesCita(@IdCita, @IdPaciente, @IdOdontologo, @IdTratamiento, @Fecha, @Hora))
+            THROW 50001, N'El horario se cruza con otra cita del odontólogo o del paciente.', 1;
+
+        UPDATE dbo.Cita
+        SET    FechaRecordatorio = CASE WHEN Fecha <> @Fecha OR Hora <> @Hora THEN NULL ELSE FechaRecordatorio END,
+               IdPaciente = @IdPaciente, IdOdontologo = @IdOdontologo, IdTratamiento = @IdTratamiento,
+               PiezaDental = @PiezaDental, Fecha = @Fecha, Hora = @Hora, IdEstadoCita = @IdEstadoCita,
+               Observaciones = @Observaciones, RecordarDiaAntes = @RecordarDiaAntes, MostrarEnPanel = @MostrarEnPanel,
+               FechaModificacion = SYSDATETIME()
+        WHERE  IdCita = @IdCita;
+    COMMIT TRANSACTION;
+END
+GO
+
+-- Cancelar no borra: la cita queda en el historial y libera el horario (EstadoCita.OcupaHorario = 0).
+CREATE OR ALTER PROCEDURE dbo.USP_CancelarCita
+    @IdCita INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM dbo.Cita WHERE IdCita = @IdCita AND IdEstadoCita = 5)
+        THROW 50002, N'Una cita atendida no se puede cancelar.', 1;
+
+    UPDATE dbo.Cita
+    SET    IdEstadoCita = 6, FechaModificacion = SYSDATETIME()
+    WHERE  IdCita = @IdCita;
+END
+GO
+
+-- ------------------------------------------------------------ Pacientes
+
+CREATE OR ALTER PROCEDURE dbo.USP_ListarTiposDocumento
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT IdTipoDocumento, Codigo, Nombre, LongitudMax
+    FROM   dbo.TipoDocumento
+    WHERE  Activo = 1
+    ORDER BY IdTipoDocumento;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_ListarProgramas
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT IdPrograma, Nombre FROM dbo.Programa WHERE Activo = 1 ORDER BY IdPrograma;
+END
+GO
+
+-- Búsqueda de la lista de Pacientes: por N.° de historia, documento o nombre (en cualquier orden).
+-- @Texto y @IdPrograma son opcionales (NULL = sin filtrar). Solo pacientes activos.
+CREATE OR ALTER PROCEDURE dbo.USP_BuscarPacientes
+    @Texto       NVARCHAR(100) = NULL,
+    @IdPrograma  TINYINT       = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @Texto = NULLIF(LTRIM(RTRIM(@Texto)), N'');
+    DECLARE @Patron NVARCHAR(102) = N'%' + @Texto + N'%';
+
+    SELECT  p.IdPaciente, p.NumeroHistoria, p.Nombres, p.Apellidos, p.NumeroDocumento,
+            p.Telefono, p.IdPrograma, pr.Nombre AS Programa
+    FROM    dbo.Paciente p
+    JOIN    dbo.Programa pr ON pr.IdPrograma = p.IdPrograma
+    WHERE   p.Activo = 1
+      AND   (@IdPrograma IS NULL OR p.IdPrograma = @IdPrograma)
+      AND   (@Texto IS NULL
+             OR p.NumeroHistoria  LIKE @Patron
+             OR p.NumeroDocumento LIKE @Patron
+             OR p.Nombres + N' ' + p.Apellidos LIKE @Patron
+             OR p.Apellidos + N' ' + p.Nombres LIKE @Patron
+             OR p.Apellidos + N', ' + p.Nombres LIKE @Patron)
+    ORDER BY p.Apellidos, p.Nombres;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_ObtenerPaciente
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  p.IdPaciente, p.NumeroHistoria, p.IdTipoDocumento, p.NumeroDocumento, p.FechaVerificacionReniec,
+            p.Nombres, p.Apellidos, p.FechaNacimiento, p.Sexo, p.Telefono, p.Correo, p.Direccion,
+            p.MotivoConsulta, p.IdPrograma, pr.Nombre AS Programa, p.NombreResponsable, p.DNIResponsable,
+            p.AnamnesisOtros, p.FechaAnamnesis,
+            o.Nombres + N' ' + o.Apellidos AS OdontologoAnamnesis
+    FROM    dbo.Paciente p
+    JOIN    dbo.Programa pr ON pr.IdPrograma = p.IdPrograma
+    LEFT JOIN dbo.Odontologo o ON o.IdOdontologo = p.IdOdontologoAnamnesis
+    WHERE   p.IdPaciente = @IdPaciente;
+END
+GO
+
+-- Paciente que ya usa ese documento (vacío si nadie). @IdPaciente = el que se edita, NULL si es nuevo.
+-- Incluye inactivos: la restricción UQ_Paciente_Documento también los cuenta.
+CREATE OR ALTER PROCEDURE dbo.USP_BuscarDocumentoPaciente
+    @IdTipoDocumento  TINYINT,
+    @NumeroDocumento  VARCHAR(12),
+    @IdPaciente       INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdPaciente, NumeroHistoria, Nombres + N' ' + Apellidos AS Paciente, Activo
+    FROM    dbo.Paciente
+    WHERE   IdTipoDocumento = @IdTipoDocumento
+      AND   NumeroDocumento = @NumeroDocumento
+      AND   (@IdPaciente IS NULL OR IdPaciente <> @IdPaciente);
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_RegistrarPaciente
+    @IdTipoDocumento    TINYINT,
+    @NumeroDocumento    VARCHAR(12),
+    @Nombres            NVARCHAR(60),
+    @Apellidos          NVARCHAR(60),
+    @FechaNacimiento    DATE          = NULL,
+    @Sexo               CHAR(1)       = NULL,
+    @Telefono           VARCHAR(20),
+    @Correo             NVARCHAR(100) = NULL,
+    @Direccion          NVARCHAR(200) = NULL,
+    @MotivoConsulta     NVARCHAR(300) = NULL,
+    @IdPrograma         TINYINT,
+    @NombreResponsable  NVARCHAR(120) = NULL,
+    @DNIResponsable     CHAR(8)       = NULL,
+    @IdUsuarioRegistro  INT           = NULL,
+    @IdPaciente         INT OUTPUT,
+    @NumeroHistoria     VARCHAR(10) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.Paciente (IdTipoDocumento, NumeroDocumento, Nombres, Apellidos, FechaNacimiento, Sexo,
+                              Telefono, Correo, Direccion, MotivoConsulta, IdPrograma,
+                              NombreResponsable, DNIResponsable, IdUsuarioRegistro)
+    VALUES (@IdTipoDocumento, @NumeroDocumento, @Nombres, @Apellidos, @FechaNacimiento, @Sexo,
+            @Telefono, @Correo, @Direccion, @MotivoConsulta, @IdPrograma,
+            @NombreResponsable, @DNIResponsable, @IdUsuarioRegistro);
+    SET @IdPaciente = SCOPE_IDENTITY();
+    SELECT @NumeroHistoria = NumeroHistoria FROM dbo.Paciente WHERE IdPaciente = @IdPaciente;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_ActualizarPaciente
+    @IdPaciente         INT,
+    @IdTipoDocumento    TINYINT,
+    @NumeroDocumento    VARCHAR(12),
+    @Nombres            NVARCHAR(60),
+    @Apellidos          NVARCHAR(60),
+    @FechaNacimiento    DATE          = NULL,
+    @Sexo               CHAR(1)       = NULL,
+    @Telefono           VARCHAR(20),
+    @Correo             NVARCHAR(100) = NULL,
+    @Direccion          NVARCHAR(200) = NULL,
+    @MotivoConsulta     NVARCHAR(300) = NULL,
+    @IdPrograma         TINYINT,
+    @NombreResponsable  NVARCHAR(120) = NULL,
+    @DNIResponsable     CHAR(8)       = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Paciente
+    SET    -- Si cambia el documento, la verificación RENIEC anterior ya no vale.
+           FechaVerificacionReniec = CASE WHEN IdTipoDocumento = @IdTipoDocumento AND NumeroDocumento = @NumeroDocumento
+                                          THEN FechaVerificacionReniec END,
+           IdTipoDocumento = @IdTipoDocumento, NumeroDocumento = @NumeroDocumento,
+           Nombres = @Nombres, Apellidos = @Apellidos, FechaNacimiento = @FechaNacimiento, Sexo = @Sexo,
+           Telefono = @Telefono, Correo = @Correo, Direccion = @Direccion, MotivoConsulta = @MotivoConsulta,
+           IdPrograma = @IdPrograma, NombreResponsable = @NombreResponsable, DNIResponsable = @DNIResponsable
+    WHERE  IdPaciente = @IdPaciente;
+END
+GO
+
+-- Borrado lógico: el paciente tiene citas, atenciones y pagos asociados, no se elimina.
+CREATE OR ALTER PROCEDURE dbo.USP_DesactivarPaciente
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Paciente SET Activo = 0 WHERE IdPaciente = @IdPaciente;
+END
+GO
+
+-- ------------------------------------------------- Pacientes: anamnesis
+
+CREATE OR ALTER PROCEDURE dbo.USP_ListarPreguntasAnamnesis
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT IdPregunta, Pregunta, TextoAlerta, RequiereDetalle, TextoAyuda
+    FROM   dbo.PreguntaAnamnesis
+    WHERE  Activo = 1
+    ORDER BY Orden;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_ListarAnamnesisPaciente
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT IdPregunta, Respuesta, Detalle FROM dbo.PacienteAnamnesis WHERE IdPaciente = @IdPaciente;
+END
+GO
+
+-- Guarda (o reemplaza) la respuesta a una pregunta.
+CREATE OR ALTER PROCEDURE dbo.USP_GuardarRespuestaAnamnesis
+    @IdPaciente  INT,
+    @IdPregunta  TINYINT,
+    @Respuesta   BIT,
+    @Detalle     NVARCHAR(200) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.PacienteAnamnesis
+    SET    Respuesta = @Respuesta, Detalle = @Detalle
+    WHERE  IdPaciente = @IdPaciente AND IdPregunta = @IdPregunta;
+
+    IF @@ROWCOUNT = 0
+        INSERT INTO dbo.PacienteAnamnesis (IdPaciente, IdPregunta, Respuesta, Detalle)
+        VALUES (@IdPaciente, @IdPregunta, @Respuesta, @Detalle);
+END
+GO
+
+-- Texto "Otros" y fecha de la última actualización de la anamnesis.
+CREATE OR ALTER PROCEDURE dbo.USP_ActualizarAnamnesisPaciente
+    @IdPaciente    INT,
+    @Otros         NVARCHAR(500) = NULL,
+    @IdOdontologo  INT           = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Paciente
+    SET    AnamnesisOtros = @Otros, FechaAnamnesis = SYSDATETIME(), IdOdontologoAnamnesis = @IdOdontologo
+    WHERE  IdPaciente = @IdPaciente;
+END
+GO
+
+-- ------------------------------- Pacientes: historia clínica y plan
+
+-- Pestaña "Evolución": atenciones del paciente, la más reciente primero.
+CREATE OR ALTER PROCEDURE dbo.USP_ListarAtencionesPaciente
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdAtencion, Fecha, Odontologo, PiezaDental, Motivo, Diagnostico, Procedimiento, IdCita
+    FROM    dbo.vw_Atenciones
+    WHERE   IdPaciente = @IdPaciente
+    ORDER BY Fecha DESC, IdAtencion DESC;
+END
+GO
+
+-- Plan activo más reciente del paciente (cabecera). Vacío si aún no tiene plan.
+CREATE OR ALTER PROCEDURE dbo.USP_ObtenerPlanActivo
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (1) IdPlan, FechaCreacion, Observaciones
+    FROM   dbo.PlanTratamiento
+    WHERE  IdPaciente = @IdPaciente AND Activo = 1
+    ORDER BY FechaCreacion DESC, IdPlan DESC;
+END
+GO
+
+-- Filas del plan con lo pagado y el saldo (de vw_PlanSaldo: sin filas canceladas).
+CREATE OR ALTER PROCEDURE dbo.USP_ListarPlanPaciente
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdPlanDetalle, IdPlan, Fecha, Odontologo, Tratamiento, PiezaDental,
+            Total, ACuenta, Saldo, FirmaPaciente, Estado
+    FROM    dbo.vw_PlanSaldo
+    WHERE   IdPaciente = @IdPaciente
+    ORDER BY CASE WHEN Fecha IS NULL THEN 1 ELSE 0 END, Fecha, IdPlanDetalle;
+END
+GO
+
+-- Agrega una fila al plan activo; si el paciente no tiene plan, lo crea.
+-- @Observaciones = texto general del plan (se guarda en la cabecera).
+CREATE OR ALTER PROCEDURE dbo.USP_AgregarDetallePlan
+    @IdPaciente         INT,
+    @IdOdontologo       INT           = NULL,
+    @IdTratamiento      INT,
+    @Fecha              DATE          = NULL,
+    @PiezaDental        VARCHAR(10)   = NULL,
+    @Precio             DECIMAL(10,2),
+    @FirmaPaciente      BIT           = 0,
+    @Observaciones      NVARCHAR(500) = NULL,
+    @IdUsuarioRegistro  INT           = NULL,
+    @IdPlanDetalle      INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+        DECLARE @IdPlan INT =
+            (SELECT TOP (1) IdPlan FROM dbo.PlanTratamiento WITH (UPDLOCK, HOLDLOCK)
+             WHERE IdPaciente = @IdPaciente AND Activo = 1
+             ORDER BY FechaCreacion DESC, IdPlan DESC);
+
+        IF @IdPlan IS NULL
+        BEGIN
+            INSERT INTO dbo.PlanTratamiento (IdPaciente, IdOdontologo, Observaciones, IdUsuarioRegistro)
+            VALUES (@IdPaciente, @IdOdontologo, @Observaciones, @IdUsuarioRegistro);
+            SET @IdPlan = SCOPE_IDENTITY();
+        END
+        ELSE
+            UPDATE dbo.PlanTratamiento SET Observaciones = @Observaciones WHERE IdPlan = @IdPlan;
+
+        INSERT INTO dbo.PlanTratamientoDetalle (IdPlan, IdTratamiento, IdOdontologo, Fecha, PiezaDental,
+                                                Precio, FirmaPaciente, IdUsuarioRegistro)
+        VALUES (@IdPlan, @IdTratamiento, @IdOdontologo, @Fecha, @PiezaDental,
+                @Precio, @FirmaPaciente, @IdUsuarioRegistro);
+        SET @IdPlanDetalle = SCOPE_IDENTITY();
+    COMMIT TRANSACTION;
+END
+GO
+
+-- ---------------------------------------------------------- Atenciones
+-- Citas del paciente que todavía se pueden atender: ni atendidas ni canceladas,
+-- de hoy o anteriores (no se atiende una cita futura) y sin atención registrada.
+CREATE OR ALTER PROCEDURE dbo.USP_ListarCitasPorAtender
+    @IdPaciente INT,
+    @Hasta      DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  v.IdCita, v.Fecha, v.Hora, v.IdOdontologo, v.Odontologo, v.IdTratamiento,
+            v.Tratamiento, c.PiezaDental, v.Estado
+    FROM    dbo.vw_Citas v
+    JOIN    dbo.Cita c ON c.IdCita = v.IdCita
+    WHERE   v.IdPaciente = @IdPaciente
+      AND   v.IdEstadoCita NOT IN (5, 6)          -- Atendida, Cancelada
+      AND   v.Fecha <= @Hasta
+      AND   NOT EXISTS (SELECT 1 FROM dbo.Atencion a WHERE a.IdCita = v.IdCita)
+    ORDER BY v.Fecha DESC, v.Hora DESC;
+END
+GO
+
+-- Registra la atención y, si viene de una cita, la deja como Atendida.
+-- Las dos cosas van en una sola transacción: o se guardan ambas o ninguna.
+CREATE OR ALTER PROCEDURE dbo.USP_RegistrarAtencion
+    @IdPaciente         INT,
+    @IdOdontologo       INT,
+    @IdCita             INT            = NULL,
+    @Fecha              DATE,
+    @PiezaDental        VARCHAR(10)    = NULL,
+    @Motivo             NVARCHAR(200),
+    @Diagnostico        NVARCHAR(300),
+    @Procedimiento      NVARCHAR(1000) = NULL,
+    @IdUsuarioRegistro  INT            = NULL,
+    @IdAtencion         INT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+        IF @IdCita IS NOT NULL
+        BEGIN
+            DECLARE @PacienteCita INT, @EstadoCita TINYINT, @FechaCita DATE;
+            SELECT @PacienteCita = IdPaciente, @EstadoCita = IdEstadoCita, @FechaCita = Fecha
+            FROM   dbo.Cita WITH (UPDLOCK, HOLDLOCK)
+            WHERE  IdCita = @IdCita;
+
+            IF @PacienteCita IS NULL
+                THROW 50003, N'La cita ya no existe.', 1;
+            IF @PacienteCita <> @IdPaciente
+                THROW 50002, N'La cita pertenece a otro paciente.', 1;
+            IF @EstadoCita = 6
+                THROW 50002, N'La cita está cancelada; no se puede atender.', 1;
+            IF @EstadoCita = 5 OR EXISTS (SELECT 1 FROM dbo.Atencion WHERE IdCita = @IdCita)
+                THROW 50002, N'Esa cita ya tiene una atención registrada.', 1;
+            IF @FechaCita > @Fecha
+                THROW 50002, N'La cita es de una fecha posterior a la atención.', 1;
+        END
+
+        INSERT INTO dbo.Atencion (IdPaciente, IdOdontologo, IdCita, Fecha, PiezaDental,
+                                  Motivo, Diagnostico, Procedimiento, IdUsuarioRegistro)
+        VALUES (@IdPaciente, @IdOdontologo, @IdCita, @Fecha, @PiezaDental,
+                @Motivo, @Diagnostico, @Procedimiento, @IdUsuarioRegistro);
+        SET @IdAtencion = SCOPE_IDENTITY();
+
+        IF @IdCita IS NOT NULL
+            UPDATE dbo.Cita
+            SET    IdEstadoCita = 5, FechaModificacion = SYSDATETIME()
+            WHERE  IdCita = @IdCita;
+    COMMIT TRANSACTION;
+END
+GO
+
+-- ---------------------------------------------------------- Panel principal
+-- Los cuatro indicadores del panel en una sola consulta. Las canceladas no cuentan.
+CREATE OR ALTER PROCEDURE dbo.USP_PanelIndicadores
+    @Hoy DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Manana DATE = DATEADD(DAY, 1, @Hoy);
+    SELECT
+        (SELECT COUNT(*) FROM dbo.Cita WHERE Fecha = @Hoy AND IdEstadoCita <> 6)         AS CitasHoy,
+        (SELECT COUNT(*) FROM dbo.Cita WHERE Fecha = @Hoy AND IdEstadoCita = 5)          AS Atendidas,
+        (SELECT COUNT(*) FROM dbo.Cita WHERE Fecha = @Hoy AND IdEstadoCita = 2)          AS SinConfirmar,
+        (SELECT COUNT(*) FROM dbo.Cita WHERE Fecha = @Manana AND IdEstadoCita <> 6)      AS CitasManana,
+        (SELECT COUNT(*) FROM dbo.Cita WHERE Fecha = @Manana AND IdEstadoCita <> 6
+                                         AND RecordarDiaAntes = 1 AND FechaRecordatorio IS NULL) AS RecordatoriosPendientes,
+        (SELECT ISNULL(SUM(Importe), 0) FROM dbo.vw_Pagos WHERE Fecha = @Hoy)            AS CobradoHoy,
+        (SELECT ISNULL(SUM(Saldo), 0) FROM dbo.vw_SaldoPaciente)                         AS SaldosPendientes;
+END
+GO
+
+-- Datos del recuadro "Próximo paciente" que no están en la ficha:
+-- alertas de la anamnesis, saldo y estado del último consentimiento.
+CREATE OR ALTER PROCEDURE dbo.USP_ResumenPacientePanel
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        (SELECT Alertas FROM dbo.vw_AlertasPaciente WHERE IdPaciente = @IdPaciente)          AS Alertas,
+        ISNULL((SELECT Saldo FROM dbo.vw_SaldoPaciente WHERE IdPaciente = @IdPaciente), 0)  AS Saldo,
+        (SELECT TOP (1) Firmado FROM dbo.Consentimiento
+         WHERE IdPaciente = @IdPaciente ORDER BY Fecha DESC, IdConsentimiento DESC)         AS ConsentimientoFirmado;
+END
+GO
+
+-- Guarda que se envió el recordatorio. Devuelve 1 si se marcó (0 = ya estaba enviado, cancelada o no existe).
+CREATE OR ALTER PROCEDURE dbo.USP_MarcarRecordatorioEnviado
+    @IdCita INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.Cita
+    SET    FechaRecordatorio = SYSDATETIME()
+    WHERE  IdCita = @IdCita AND FechaRecordatorio IS NULL AND IdEstadoCita <> 6;
+    SELECT @@ROWCOUNT AS Marcadas;
+END
+GO
+
 -- ---------------------------------------------------------- Asistente IA
 -- Todos son de SOLO LECTURA y leen únicamente las vistas de la sección 10,
 -- salvo USP_IA_RegistrarConsulta, que guarda el historial del chat.
