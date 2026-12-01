@@ -1,0 +1,9 @@
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\bin\Debug\CapaDatos.dll
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\bin\Debug\CapaDatos.pdb
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\bin\Debug\CapaEntidad.dll
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\bin\Debug\CapaEntidad.pdb
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\obj\Debug\CapaDatos.csproj.AssemblyReference.cache
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\obj\Debug\CapaDatos.csproj.CoreCompileInputs.cache
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\obj\Debug\CapaDatos.csproj.Up2Date
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\obj\Debug\CapaDatos.dll
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaDatos\obj\Debug\CapaDatos.pdb

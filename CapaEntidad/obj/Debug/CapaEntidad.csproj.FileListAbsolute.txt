@@ -1,0 +1,6 @@
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaEntidad\bin\Debug\CapaEntidad.dll
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaEntidad\bin\Debug\CapaEntidad.pdb
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaEntidad\obj\Debug\CapaEntidad.csproj.AssemblyReference.cache
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaEntidad\obj\Debug\CapaEntidad.csproj.CoreCompileInputs.cache
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaEntidad\obj\Debug\CapaEntidad.dll
+C:\Users\WINDOWS11\Downloads\DentoTacna_Login_Roles_Asistente\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\CapaEntidad\obj\Debug\CapaEntidad.pdb
