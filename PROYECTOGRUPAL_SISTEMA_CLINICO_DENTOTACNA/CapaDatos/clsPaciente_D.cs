@@ -65,6 +65,7 @@ namespace CapaDatos
                 try
                 {
                     AgregarParametros(cmd, p);
+                    cmd.Parameters.Add("@IdUsuarioRegistro", SqlDbType.Int).Value = p.idUsuarioRegistro.HasValue ? (object)p.idUsuarioRegistro.Value : DBNull.Value;
                     SqlParameter id = cmd.Parameters.Add("@IdPaciente", SqlDbType.Int);
                     id.Direction = ParameterDirection.Output;
                     SqlParameter historia = cmd.Parameters.Add("@NumeroHistoria", SqlDbType.VarChar, 10);
@@ -176,6 +177,7 @@ namespace CapaDatos
                     precio.Value = d.precio;
                     cmd.Parameters.Add("@FirmaPaciente", SqlDbType.Bit).Value = d.firmaPaciente;
                     cmd.Parameters.Add("@Observaciones", SqlDbType.NVarChar, 500).Value = Nulo(observacionesPlan);
+                    cmd.Parameters.Add("@IdUsuarioRegistro", SqlDbType.Int).Value = d.idUsuarioRegistro.HasValue ? (object)d.idUsuarioRegistro.Value : DBNull.Value;
                     SqlParameter id = cmd.Parameters.Add("@IdPlanDetalle", SqlDbType.Int);
                     id.Direction = ParameterDirection.Output;
                     cmd.Connection = conexion.mtdAbrirConexion();

@@ -6,6 +6,8 @@ namespace CapaEntidad
     public class clsPaciente
     {
         public int idPaciente { get; set; }
+        /// <summary>Quién lo registró (dbo.Usuario); lo llena la Capa de Negocio con SesionUsuario.Actual.</summary>
+        public int? idUsuarioRegistro { get; set; }
         /// <summary>HC-00001... lo calcula la BD. Solo lectura.</summary>
         public string numeroHistoria { get; set; }
         public int idTipoDocumento { get; set; }

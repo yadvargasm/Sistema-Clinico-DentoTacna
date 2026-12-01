@@ -53,6 +53,7 @@ namespace CapaDatos
                 try
                 {
                     AgregarParametros(cmd, c);
+                    cmd.Parameters.Add("@IdUsuarioRegistro", SqlDbType.Int).Value = c.idUsuarioRegistro.HasValue ? (object)c.idUsuarioRegistro.Value : DBNull.Value;
                     SqlParameter id = cmd.Parameters.Add("@IdCita", SqlDbType.Int);
                     id.Direction = ParameterDirection.Output;
                     cmd.Connection = conexion.mtdAbrirConexion();

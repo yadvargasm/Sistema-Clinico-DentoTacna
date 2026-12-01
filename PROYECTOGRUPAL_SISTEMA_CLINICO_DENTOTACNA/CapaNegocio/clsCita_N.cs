@@ -82,7 +82,10 @@ namespace CapaNegocio
             try
             {
                 if (c.idCita == 0)
+                {
+                    c.idUsuarioRegistro = SesionUsuario.Actual?.IdUsuario;
                     c.idCita = objCita.mtdRegistrarCita(c);
+                }
                 else
                     objCita.mtdActualizarCita(c);
             }

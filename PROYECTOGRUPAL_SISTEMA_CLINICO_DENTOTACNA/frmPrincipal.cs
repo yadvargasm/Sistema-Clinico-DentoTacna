@@ -27,23 +27,55 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         /// <summary>true si el usuario pulsó "Salir" (vuelve al login); false si cerró la ventana.</summary>
         public bool CerroSesion { get; private set; }
 
-        public frmPrincipal()
+        /// <summary>Usuario que inició sesión (validado en frmLogin contra dbo.Usuario).</summary>
+        private readonly SesionUsuario sesion;
+
+        public frmPrincipal(SesionUsuario sesion)
         {
+            this.sesion = sesion;
             InitializeComponent();
             Tema.Aplicar(this);
             PrepararMenu();
             PrepararTablas();
+
+            lblNombreUsuario.Text = sesion.Nombre;
+            lblRolUsuario.Text = sesion.NombreRol;
+            lblAvatar.Text = Iniciales(sesion.Nombre, "");
+            if (lblAvatar.Text.Length < 2)
+                lblAvatar.Text = sesion.Usuario.Substring(0, Math.Min(2, sesion.Usuario.Length)).ToUpperInvariant();
+            lblEstadoUsuario.Text = "Usuario: " + sesion.Usuario + " (" + sesion.NombreRol + ")";
+            ConfigurarMenuPorRol();
+
             CargarPanelPrincipal();
             MarcarBotonActivo(btnInicio);
+            Tema.Aviso(this, "Bienvenido(a), " + sesion.Nombre);
         }
 
-        public frmPrincipal(string usuario, string nombre, string rol, string iniciales) : this()
+        // ------------------------------------------------------- Permisos por rol
+
+        /// <summary>Oculta lo que el rol no puede usar (traído de la rama de Jesús).</summary>
+        private void ConfigurarMenuPorRol()
         {
-            lblNombreUsuario.Text = nombre;
-            lblRolUsuario.Text = rol;
-            lblAvatar.Text = iniciales;
-            lblEstadoUsuario.Text = "Usuario: " + usuario + " (" + rol + ")";
-            Tema.Aviso(this, "Bienvenido(a), " + nombre);
+            btnPagos.Visible = PuedeAbrir(btnPagos);
+            btnAsistente.Visible = PuedeAbrir(btnAsistente);
+            btnMantenimiento.Visible = PuedeAbrir(btnMantenimiento);
+            pnlSepMenu.Visible = PuedeAbrir(btnMantenimiento);
+        }
+
+        /// <summary>
+        /// Mantenimiento: solo Administrador. Asistente: Administrador y Odontólogo.
+        /// Pagos (y "Cobrar"): Administrador y Recepcionista. Lo demás: todos.
+        /// </summary>
+        private bool PuedeAbrir(Guna2Button boton)
+        {
+            RolUsuario rol = sesion.Rol;
+            if (boton == btnMantenimiento)
+                return rol == RolUsuario.Administrador;
+            if (boton == btnAsistente)
+                return rol == RolUsuario.Administrador || rol == RolUsuario.Odontologo;
+            if (boton == btnPagos)
+                return rol == RolUsuario.Administrador || rol == RolUsuario.Recepcionista;
+            return true;
         }
 
         // ---------------------------------------------------------------- Menú
@@ -80,6 +112,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         /// <summary>Muestra un módulo dentro del área de contenido (sin tapar el menú ni la barra de estado).</summary>
         private void AbrirFormulario(Form formulario, Guna2Button boton)
         {
+            // Segunda barrera: aunque se llegue por otro botón (Cobrar, doble clic…), el rol manda.
+            if (!PuedeAbrir(boton))
+            {
+                formulario.Dispose();
+                Tema.Aviso(this, "Su rol no tiene acceso a este módulo");
+                return;
+            }
             CerrarFormularioActual();
 
             formulario.TopLevel = false;
@@ -267,6 +306,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                                                   lblPxPrograma, tagPrograma, lblPxConsentimiento, tagConsentimiento,
                                                   lblPxSaldo, lblProximoSaldo, btnAbrirFicha, btnCobrar })
                 c.Visible = hay;
+            btnCobrar.Visible = hay && PuedeAbrir(btnPagos);   // "Cobrar" abre Pagos: mismo permiso
             if (!hay)
             {
                 lblProximoNombre.Text = "No hay más pacientes hoy";

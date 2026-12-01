@@ -131,6 +131,7 @@ namespace CapaNegocio
                 if (p.idPaciente == 0)
                 {
                     string historia;
+                    p.idUsuarioRegistro = SesionUsuario.Actual?.IdUsuario;
                     p.idPaciente = objPaciente.mtdRegistrarPaciente(p, out historia);
                     p.numeroHistoria = historia;
                 }
@@ -334,6 +335,7 @@ namespace CapaNegocio
             else mensaje = null;
             if (mensaje != null) return false;
 
+            d.idUsuarioRegistro = SesionUsuario.Actual?.IdUsuario;
             d.idPlanDetalle = objPaciente.mtdAgregarDetallePlan(d, observacionesPlan);
             mensaje = "";
             return true;

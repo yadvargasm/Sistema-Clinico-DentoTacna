@@ -49,6 +49,7 @@ namespace CapaDatos
                     cmd.Parameters.Add("@Motivo", SqlDbType.NVarChar, 200).Value = a.motivo;
                     cmd.Parameters.Add("@Diagnostico", SqlDbType.NVarChar, 300).Value = a.diagnostico;
                     cmd.Parameters.Add("@Procedimiento", SqlDbType.NVarChar, 1000).Value = Nulo(a.procedimiento);
+                    cmd.Parameters.Add("@IdUsuarioRegistro", SqlDbType.Int).Value = a.idUsuarioRegistro.HasValue ? (object)a.idUsuarioRegistro.Value : DBNull.Value;
                     SqlParameter id = cmd.Parameters.Add("@IdAtencion", SqlDbType.Int);
                     id.Direction = ParameterDirection.Output;
                     cmd.Connection = conexion.mtdAbrirConexion();

@@ -50,6 +50,7 @@
     <Compile Include="clsAnamnesis.cs" />
     <Compile Include="clsAtencion.cs" />
     <Compile Include="clsPlanDetalle.cs" />
+    <Compile Include="SesionUsuario.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

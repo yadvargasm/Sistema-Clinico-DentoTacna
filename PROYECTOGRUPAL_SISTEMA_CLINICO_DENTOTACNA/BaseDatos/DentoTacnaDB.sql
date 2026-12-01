@@ -1,7 +1,7 @@
 /* =====================================================================
    DentoTacna Smart — Base de datos
    Motor: SQL Server / Azure SQL Database
-   Versión del modelo: 2 (alineada con el prototipo DentoTacna v0.1)
+   Versión del modelo: 3 (prototipo DentoTacna v0.1 + login real con roles)
 
    CÓMO USARLO
    - En Azure SQL: cree la base de datos desde el portal (ej. DentoTacnaDB),
@@ -15,11 +15,14 @@
    - Con sqlcmd agregue -I (QUOTED_IDENTIFIER, necesario por las columnas
      calculadas) y -f 65001 (para que las tildes se guarden bien).
    - El script crea las tablas desde cero: ejecútelo en una base VACÍA.
+     Si ya tenía una DentoTacnaDB de una versión anterior, bórrela y créela
+     de nuevo antes de ejecutarlo (sus datos de prueba se pierden).
+   - Al terminar puede ingresar con  admin / Admin123*  (solo desarrollo).
 
    ORGANIZACIÓN
    1.  Catálogos      -> listas fijas (roles, estados, métodos de pago...).
                          Para añadir una opción nueva basta un INSERT.
-   2.  Seguridad      -> usuarios del sistema.
+   2.  Seguridad      -> usuarios del sistema (clave con PBKDF2-HMAC-SHA256).
    3.  Mantenimiento  -> odontólogos y tratamientos.
    4.  Pacientes      -> datos personales, anamnesis, odontograma e imágenes.
    5.  Citas          -> agenda y recordatorios.
@@ -28,8 +31,9 @@
    8.  Pagos          -> recibos y a qué fila del plan se aplican.
    9.  Asistente IA   -> registro de consultas.
    10. Vistas         -> consultas listas para el panel, pagos y el asistente IA.
-   11. Procedimientos -> USP_ (Odontólogo, Tratamiento) y USP_IA_ (Asistente IA).
-   12. Datos iniciales.
+   11. Procedimientos -> USP_ (Odontólogo, Tratamiento, Citas, Pacientes, Atenciones,
+                         Panel, Seguridad) y USP_IA_ (Asistente IA).
+   12. Datos iniciales -> catálogos, tratamientos y cuentas iniciales.
 
    CONVENCIONES (para seguir añadiendo tablas)
    - Tablas en singular y PascalCase. Llave primaria: Id + NombreTabla.
@@ -141,10 +145,12 @@ CREATE TABLE dbo.Usuario (
     IdRol           TINYINT       NOT NULL CONSTRAINT FK_Usuario_Rol REFERENCES dbo.Rol (IdRol),
     NombreUsuario   NVARCHAR(50)  NOT NULL CONSTRAINT UQ_Usuario_NombreUsuario UNIQUE,
     NombreCompleto  NVARCHAR(120) NOT NULL,
-    -- Clave guardada como SHA-256 de (Sal + clave en UTF-16). Nunca en texto plano.
-    -- En C#: SHA256(Sal || Encoding.Unicode.GetBytes(clave))
+    -- Clave guardada como PBKDF2-HMAC-SHA256 (32 bytes) con sal individual. Nunca en texto plano.
+    -- La calcula CapaNegocio.clsAcceso_N; ver la sección 11 (Seguridad).
     ClaveHash       VARBINARY(32) NOT NULL,
     Sal             VARBINARY(16) NOT NULL,
+    IteracionesClave INT          NULL,   -- NULL = clave antigua o pendiente: no puede ingresar
+    CONSTRAINT CK_Usuario_IteracionesClave CHECK (IteracionesClave BETWEEN 600000 AND 2000000),
     IdOdontologo    INT           NULL,   -- "Odontólogo vinculado" (FK más abajo)
     Activo          BIT           NOT NULL CONSTRAINT DF_Usuario_Activo DEFAULT (1),
     UltimoAcceso    DATETIME2(0)  NULL,   -- "Último ingreso"
@@ -1637,13 +1643,154 @@ BEGIN
 END
 GO
 
+-- ------------------------------------------- Seguridad: inicio de sesión y usuarios
+-- Traído de la rama de Jesús. La clave es PBKDF2-HMAC-SHA256 (600 000 iteraciones, sal por cuenta);
+-- el hash lo calcula CapaNegocio.clsAcceso_N y aquí solo se guarda y se compara.
+-- Los procedimientos de administración vuelven a comprobar que @IdActor sea Administrador.
+
+CREATE OR ALTER PROCEDURE dbo.USP_AccesoBuscar
+    @NombreUsuario NVARCHAR(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT u.IdUsuario, u.NombreUsuario, u.NombreCompleto, u.IdRol, r.Nombre AS Rol,
+           u.ClaveHash, u.Sal, u.IteracionesClave
+    FROM dbo.Usuario AS u
+    JOIN dbo.Rol AS r ON r.IdRol = u.IdRol
+    LEFT JOIN dbo.Odontologo AS o ON o.IdOdontologo = u.IdOdontologo
+    WHERE u.NombreUsuario COLLATE Latin1_General_100_CI_AS = @NombreUsuario
+      AND u.Activo = 1 AND DATALENGTH(u.Sal) = 16 AND DATALENGTH(u.ClaveHash) = 32
+      AND u.IteracionesClave BETWEEN 600000 AND 2000000
+      AND (u.IdRol IN (1, 2) OR (u.IdRol = 3 AND o.Activo = 1))
+      AND 1 = (SELECT COUNT(*) FROM dbo.Usuario AS n
+               WHERE n.NombreUsuario COLLATE Latin1_General_100_CI_AS = @NombreUsuario);
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_AccesoRegistrar
+    @IdUsuario INT, @ClaveHash VARBINARY(32), @IdRol TINYINT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE u SET UltimoAcceso = SYSDATETIME()
+    FROM dbo.Usuario AS u
+    LEFT JOIN dbo.Odontologo AS o ON o.IdOdontologo = u.IdOdontologo
+    WHERE u.IdUsuario = @IdUsuario AND u.ClaveHash = @ClaveHash AND u.IdRol = @IdRol
+      AND u.Activo = 1 AND u.IteracionesClave BETWEEN 600000 AND 2000000
+      AND (u.IdRol IN (1, 2) OR (u.IdRol = 3 AND o.Activo = 1));
+    SELECT CONVERT(BIT, @@ROWCOUNT) AS Registrado;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_UsuariosParaAdministrar
+    @IdActor INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS (SELECT 1 FROM dbo.Usuario WHERE IdUsuario = @IdActor AND IdRol = 1 AND Activo = 1)
+        THROW 51001, N'La cuenta no tiene permiso para esta operación.', 1;
+
+    SELECT u.IdUsuario, u.IdRol, u.IdOdontologo, u.NombreUsuario AS Usuario, u.NombreCompleto AS Nombre,
+           r.Nombre AS Rol, u.UltimoAcceso AS [Último acceso], u.Activo
+    FROM dbo.Usuario AS u
+    JOIN dbo.Rol AS r ON r.IdRol = u.IdRol
+    ORDER BY u.NombreUsuario;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_CambiarEstadoAdministrativo
+    @IdActor INT, @Entidad TINYINT, @IdRegistro INT, @Activo BIT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.Usuario WITH (UPDLOCK, HOLDLOCK)
+                   WHERE IdUsuario = @IdActor AND IdRol = 1 AND Activo = 1)
+        THROW 51001, N'La cuenta no tiene permiso para esta operación.', 1;
+
+    IF @Entidad = 1
+    BEGIN
+        IF @Activo = 0 AND @IdRegistro = @IdActor
+            THROW 51002, N'No puedes desactivar la cuenta con la que iniciaste sesión.', 1;
+        IF @Activo = 1 AND EXISTS (
+            SELECT 1 FROM dbo.Usuario AS u
+            LEFT JOIN dbo.Odontologo AS o ON o.IdOdontologo = u.IdOdontologo
+            WHERE u.IdUsuario = @IdRegistro
+              AND (u.IteracionesClave IS NULL OR (u.IdRol = 3 AND ISNULL(o.Activo, 0) = 0)))
+            THROW 51003, N'La cuenta necesita una clave nueva o un odontólogo activo vinculado.', 1;
+        UPDATE dbo.Usuario SET Activo = @Activo WHERE IdUsuario = @IdRegistro;
+        IF @@ROWCOUNT = 0 THROW 51004, N'El usuario seleccionado ya no existe.', 1;
+    END
+    ELSE IF @Entidad = 2
+    BEGIN
+        UPDATE dbo.Odontologo SET Activo = @Activo WHERE IdOdontologo = @IdRegistro;
+        IF @@ROWCOUNT = 0 THROW 51004, N'El odontólogo seleccionado ya no existe.', 1;
+    END
+    ELSE IF @Entidad = 3
+    BEGIN
+        UPDATE dbo.Tratamiento SET Activo = @Activo WHERE IdTratamiento = @IdRegistro;
+        IF @@ROWCOUNT = 0 THROW 51004, N'El tratamiento seleccionado ya no existe.', 1;
+    END
+    ELSE
+        THROW 51005, N'Tipo de registro inválido.', 1;
+
+    COMMIT TRANSACTION;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_GuardarUsuario
+    @IdActor INT, @IdUsuario INT, @NombreUsuario NVARCHAR(50), @NombreCompleto NVARCHAR(120),
+    @IdRol TINYINT, @IdOdontologo INT, @Sal VARBINARY(16), @ClaveHash VARBINARY(32), @Iteraciones INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.Usuario WITH (UPDLOCK, HOLDLOCK)
+                   WHERE IdUsuario = @IdActor AND IdRol = 1 AND Activo = 1)
+        THROW 51001, N'La cuenta no tiene permiso para esta operación.', 1;
+    IF @IdActor = @IdUsuario AND @IdRol <> 1
+        THROW 51011, N'Conserva el rol de administrador en tu propia cuenta.', 1;
+    IF @IdRol = 3 AND NOT EXISTS (SELECT 1 FROM dbo.Odontologo WHERE IdOdontologo = @IdOdontologo AND Activo = 1)
+        THROW 51011, N'Selecciona un odontólogo activo.', 1;
+    IF @IdRol <> 3 SET @IdOdontologo = NULL;
+
+    IF EXISTS (SELECT 1 FROM dbo.Usuario WITH (UPDLOCK, HOLDLOCK)
+               WHERE NombreUsuario COLLATE Latin1_General_100_CI_AS = @NombreUsuario
+                 AND (@IdUsuario IS NULL OR IdUsuario <> @IdUsuario))
+        THROW 51011, N'Ese nombre de usuario ya está registrado.', 1;
+
+    IF @IdUsuario IS NULL
+    BEGIN
+        IF @ClaveHash IS NULL THROW 51011, N'Escribe una contraseña para la cuenta nueva.', 1;
+        INSERT dbo.Usuario (NombreUsuario, NombreCompleto, IdRol, IdOdontologo, Sal, ClaveHash, IteracionesClave)
+        VALUES (@NombreUsuario, @NombreCompleto, @IdRol, @IdOdontologo, @Sal, @ClaveHash, @Iteraciones);
+    END
+    ELSE
+    BEGIN
+        UPDATE dbo.Usuario
+        SET NombreUsuario = @NombreUsuario, NombreCompleto = @NombreCompleto,
+            IdRol = @IdRol, IdOdontologo = @IdOdontologo,
+            Sal = COALESCE(@Sal, Sal), ClaveHash = COALESCE(@ClaveHash, ClaveHash),
+            IteracionesClave = CASE WHEN @ClaveHash IS NULL THEN IteracionesClave ELSE @Iteraciones END
+        WHERE IdUsuario = @IdUsuario;
+        IF @@ROWCOUNT = 0 THROW 51011, N'El usuario seleccionado ya no existe.', 1;
+    END;
+
+    COMMIT TRANSACTION;
+END;
+GO
+
 /* =====================================================================
    12. DATOS INICIALES
    ===================================================================== */
 
 INSERT INTO dbo.Rol (IdRol, Nombre, Descripcion) VALUES
     (1, N'Administrador', N'Acceso total, incluido Mantenimiento'),
-    (2, N'Recepción',     N'Citas, pacientes y pagos'),
+    (2, N'Recepcionista', N'Citas, pacientes y pagos'),
     (3, N'Odontólogo',    N'Agenda propia, atenciones y planes de tratamiento');
 
 INSERT INTO dbo.Especialidad (IdEspecialidad, Nombre) VALUES
@@ -1722,13 +1869,22 @@ INSERT INTO dbo.Tratamiento (Nombre, Descripcion, Precio, DuracionMin) VALUES
     (N'Control de implante',     N'Control posterior a la colocación del implante', 100.00, 30);
 GO
 
--- Usuario administrador inicial (SOLO PARA DESARROLLO).
---   Usuario: admin    Clave: Admin123*
---   Cámbienla en cuanto el login funcione.
-DECLARE @sal VARBINARY(16) = CRYPT_GEN_RANDOM(16);
-INSERT INTO dbo.Usuario (IdRol, NombreUsuario, NombreCompleto, ClaveHash, Sal)
-VALUES (1, N'admin', N'Administrador del sistema',
-        HASHBYTES('SHA2_256', @sal + CONVERT(VARBINARY(MAX), N'Admin123*')), @sal);
+-- Cuentas iniciales (PBKDF2-HMAC-SHA256, 600 000 iteraciones, sal distinta por cuenta).
+--   admin   (Administrador)  clave de DESARROLLO: Admin123*  -> cámbienla antes de usar la base en serio.
+--   Jesus   (Administrador), Yadhira (Recepcionista), Gustavo (Odontólogo): claves de Jesús, pedírselas.
+-- La cuenta de Odontólogo necesita un odontólogo activo vinculado: se crea "Gustavo Por completar"
+-- (completar sus datos en Mantenimiento).
+DECLARE @IdGustavo INT;
+INSERT INTO dbo.Odontologo (Nombres, Apellidos, NumeroCOP, IdEspecialidad, Activo)
+VALUES (N'Gustavo', N'Por completar', 'SIN-COP-G',
+        (SELECT TOP (1) IdEspecialidad FROM dbo.Especialidad ORDER BY IdEspecialidad), 1);
+SET @IdGustavo = CONVERT(INT, SCOPE_IDENTITY());
+
+INSERT INTO dbo.Usuario (NombreUsuario, NombreCompleto, IdRol, IdOdontologo, Sal, ClaveHash, IteracionesClave) VALUES
+    (N'admin',   N'Administrador del sistema', 1, NULL,       0xEDCD363A3269A6D209160BFE34FF3F11, 0x4DB7E7487CC18616D824BE00016CE21B7FDDFEB5771BEB69073B5BD094D3120A, 600000),
+    (N'Jesus',   N'Jesús',                     1, NULL,       0x3D847987FBB76C5443D549FF77E1A847, 0x779D6840436EBAF89499B4953D1CCC4A2374D868F337FC216211BB8FBD241BE4, 600000),
+    (N'Yadhira', N'Yadhira',                   2, NULL,       0xCBF44F5B8E5EB62AB836C016F7912C27, 0x0B8185BBD15E3E8193205A6873FC8B3B7951DAD64E3AE8DF8C210D4C516C6063, 600000),
+    (N'Gustavo', N'Gustavo',                   3, @IdGustavo, 0xA711398F760E4D2AA45BFEDF874A0791, 0xBA8419D667B9C7A1145B9131D51FD438DF0BA388AF88856314029BF7FCC4F9E7, 600000);
 GO
 
 /* =====================================================================
@@ -1761,3 +1917,4 @@ GO
    (En SQL Server local primero se crea el LOGIN en master y luego
     CREATE USER asistente_ia FOR LOGIN asistente_ia;)
    ===================================================================== */
+

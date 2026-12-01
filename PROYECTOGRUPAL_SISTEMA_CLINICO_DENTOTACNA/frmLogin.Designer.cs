@@ -300,7 +300,7 @@
             this.lblUsuariosPrueba.Name = "lblUsuariosPrueba";
             this.lblUsuariosPrueba.Size = new System.Drawing.Size(324, 36);
             this.lblUsuariosPrueba.TabIndex = 6;
-            this.lblUsuariosPrueba.Text = "Usuarios de prueba: rtorres (Recepción) · mquispe (Odontólogo) · admin (Administrador)";
+            this.lblUsuariosPrueba.Text = "Ingrese con su usuario y contraseña del sistema.";
             //
             // frmLogin
             //

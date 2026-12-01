@@ -51,6 +51,7 @@
     <Compile Include="clsPanel_D.cs" />
     <Compile Include="clsAtencion_D.cs" />
     <Compile Include="clsPaciente_D.cs" />
+    <Compile Include="clsAcceso_D.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
+using System.Data.SqlClient;
 using System.Windows.Forms;
 using CapaEntidad;
 using CapaNegocio;
@@ -11,6 +13,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         private readonly clsOdontologo_N negocioOdontologo = new clsOdontologo_N();
         private readonly clsEspecialidad_N negocioEspecialidad = new clsEspecialidad_N();
         private readonly clsTratamiento_N negocioTratamiento = new clsTratamiento_N();
+        private readonly clsAcceso_N negocioAcceso = new clsAcceso_N();
 
         public frmMantenimiento()
         {
@@ -20,20 +23,11 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             Tema.PintarEtiquetas(dgvUsuarios, "colEstadoUsuario");
             ConectarFiltrosTeclado();
 
-            cboRol.Items.AddRange(DatosDemo.Roles);
-            cboOdontologoVinculado.Items.Add("— Ninguno —");
-            cboOdontologoVinculado.Items.AddRange(DatosDemo.OdontologosLargo);
-
             CargarEspecialidades();
             CargarOdontologos(0);
             CargarTratamientos(0);
-
-            // TODO (pendiente BD): leer usuarios desde la Capa de Negocio.
-            foreach (object[] u in DatosDemo.UsuariosTabla)
-                dgvUsuarios.Rows.Add(u);
-
-            if (dgvUsuarios.Rows.Count > 2) dgvUsuarios.CurrentCell = dgvUsuarios.Rows[2].Cells[0];
-            dgvUsuarios_SelectionChanged(null, EventArgs.Empty);
+            PrepararUsuarios();
+            CargarUsuarios(null);
         }
 
         // ---------------------------------------------------- Filtros de teclado
@@ -342,47 +336,221 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         // ------------------------------------------------------------- Usuarios
 
+        // Cuentas de dbo.Usuario a través de clsAcceso_N (traída de la rama de Jesús).
+        // La BD vuelve a comprobar que quien opera sea Administrador; aquí solo se arma la pantalla.
+
+        /// <summary>Datos de una fila de la tabla de usuarios (USP_UsuariosParaAdministrar).</summary>
+        private sealed class FilaUsuario
+        {
+            public int IdUsuario;
+            public RolUsuario Rol;
+            public int? IdOdontologo;
+            public string Usuario, Nombre;
+            public bool Activo;
+        }
+
+        private void PrepararUsuarios()
+        {
+            // El orden coincide con RolUsuario: índice + 1 = IdRol.
+            cboRol.Items.Clear();
+            cboRol.Items.AddRange(new object[] { "Administrador", "Recepcionista", "Odontólogo" });
+            cboRol.SelectedIndexChanged += (s, e) => ActualizarOdontologoVinculado();
+            chkUsuarioActivo.Enabled = false;   // el estado se cambia con el botón Activar/Desactivar
+            txtContrasena.MaxLength = 256;
+        }
+
+        private RolUsuario? RolElegido()
+        {
+            return cboRol.SelectedIndex < 0 ? (RolUsuario?)null : (RolUsuario)(cboRol.SelectedIndex + 1);
+        }
+
+        /// <summary>El odontólogo vinculado solo aplica a las cuentas con rol Odontólogo.</summary>
+        private void ActualizarOdontologoVinculado()
+        {
+            bool aplica = RolElegido() == RolUsuario.Odontologo;
+            cboOdontologoVinculado.Enabled = aplica;
+            if (!aplica && cboOdontologoVinculado.Items.Count > 0) cboOdontologoVinculado.SelectedIndex = 0;
+        }
+
+        /// <summary>Odontólogos activos para vincular (se relee por si se agregó uno en la otra pestaña).</summary>
+        private void CargarOdontologosVinculables()
+        {
+            cboOdontologoVinculado.Items.Clear();
+            cboOdontologoVinculado.Items.Add("— Ninguno —");
+            foreach (clsOdontologo o in negocioOdontologo.mtdListarOdontologos())
+            {
+                if (o.activo) cboOdontologoVinculado.Items.Add(o);
+            }
+            cboOdontologoVinculado.SelectedIndex = 0;
+        }
+
+        /// <summary>Lee las cuentas de la BD y deja seleccionada la de <paramref name="usuarioSeleccionar"/> (null = la primera).</summary>
+        private void CargarUsuarios(string usuarioSeleccionar)
+        {
+            DataTable tabla;
+            try
+            {
+                CargarOdontologosVinculables();
+                tabla = negocioAcceso.ListarUsuarios(SesionUsuario.Actual);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                MessageBox.Show(ex.Message, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD("cargar los usuarios", ex);
+                return;
+            }
+
+            dgvUsuarios.Rows.Clear();
+            foreach (DataRow f in tabla.Rows)
+            {
+                var u = new FilaUsuario
+                {
+                    IdUsuario = Convert.ToInt32(f["IdUsuario"]),
+                    Rol = (RolUsuario)Convert.ToByte(f["IdRol"]),
+                    IdOdontologo = f["IdOdontologo"] == DBNull.Value ? (int?)null : Convert.ToInt32(f["IdOdontologo"]),
+                    Usuario = Convert.ToString(f["Usuario"]),
+                    Nombre = Convert.ToString(f["Nombre"]),
+                    Activo = Convert.ToBoolean(f["Activo"]),
+                };
+                string ultimo = f["Último acceso"] == DBNull.Value ? "—"
+                                : Convert.ToDateTime(f["Último acceso"]).ToString("dd/MM/yyyy HH:mm");
+                int i = dgvUsuarios.Rows.Add(u.Usuario, u.Nombre, Convert.ToString(f["Rol"]), ultimo,
+                                             u.Activo ? "Activo" : "Inactivo");
+                dgvUsuarios.Rows[i].Tag = u;
+                if (usuarioSeleccionar != null && string.Equals(u.Usuario, usuarioSeleccionar, StringComparison.OrdinalIgnoreCase))
+                    dgvUsuarios.CurrentCell = dgvUsuarios.Rows[i].Cells[0];
+            }
+            if (dgvUsuarios.Rows.Count == 0) btnNuevoUsuario_Click(null, EventArgs.Empty);
+            dgvUsuarios_SelectionChanged(null, EventArgs.Empty);
+        }
+
+        private FilaUsuario UsuarioSeleccionado()
+        {
+            return dgvUsuarios.CurrentRow == null ? null : dgvUsuarios.CurrentRow.Tag as FilaUsuario;
+        }
+
         private void dgvUsuarios_SelectionChanged(object sender, EventArgs e)
         {
-            if (dgvUsuarios.CurrentRow == null) return;
-            DataGridViewRow f = dgvUsuarios.CurrentRow;
-            txtUsuario.Text = Convert.ToString(f.Cells[colUsuario.Index].Value);
-            txtNombreCompleto.Text = Convert.ToString(f.Cells[colNombre.Index].Value);
-            Seleccionar(cboRol, Convert.ToString(f.Cells[colRol.Index].Value));
-            txtContrasena.Text = "********";
-            cboOdontologoVinculado.SelectedIndex = txtUsuario.Text == "mquispe" ? 1 : 0;
-            chkUsuarioActivo.Checked = Convert.ToString(f.Cells[colEstadoUsuario.Index].Value) == "Activo";
+            FilaUsuario u = UsuarioSeleccionado();
+            if (u == null) return;
+            txtUsuario.Text = u.Usuario;
+            txtNombreCompleto.Text = u.Nombre;
+            cboRol.SelectedIndex = (int)u.Rol - 1;
+            ActualizarOdontologoVinculado();
+            cboOdontologoVinculado.SelectedIndex = 0;
+            for (int i = 1; i < cboOdontologoVinculado.Items.Count; i++)
+            {
+                if (((clsOdontologo)cboOdontologoVinculado.Items[i]).idOdontologo == u.IdOdontologo)
+                    cboOdontologoVinculado.SelectedIndex = i;
+            }
+            txtContrasena.Clear();
+            txtContrasena.PlaceholderText = "Vacía = mantener la actual";
+            chkUsuarioActivo.Checked = u.Activo;
+            btnDesactivarUsuario.Text = u.Activo ? "Desactivar" : "Activar";
+            btnDesactivarUsuario.Enabled = true;
         }
 
         private void btnNuevoUsuario_Click(object sender, EventArgs e)
         {
             dgvUsuarios.CurrentCell = null;
             txtNombreCompleto.Clear(); txtUsuario.Clear(); txtContrasena.Clear();
+            txtContrasena.PlaceholderText = "Mínimo " + clsAcceso_N.ClaveMinima + " caracteres";
             cboRol.SelectedIndex = -1;
-            cboOdontologoVinculado.SelectedIndex = 0;
+            ActualizarOdontologoVinculado();
             chkUsuarioActivo.Checked = true;
+            btnDesactivarUsuario.Text = "Desactivar";
+            btnDesactivarUsuario.Enabled = false;
             txtNombreCompleto.Focus();
         }
 
+        /// <summary>
+        /// Crea o actualiza la cuenta. La contraseña se convierte en hash PBKDF2 en clsAcceso_N
+        /// (nunca se guarda en texto). Al editar, dejarla vacía conserva la actual.
+        /// </summary>
         private void btnGuardarUsuario_Click(object sender, EventArgs e)
         {
-            if (!Validar(txtNombreCompleto, txtUsuario, cboRol, txtContrasena)) return;
-            // TODO (pendiente BD): guardar la contraseña como SHA-256 + sal (nunca en texto plano).
-            object[] fila = { txtUsuario.Text.Trim().ToLowerInvariant(), txtNombreCompleto.Text.Trim(), cboRol.SelectedItem, "—",
-                              chkUsuarioActivo.Checked ? "Activo" : "Inactivo" };
-            if (dgvUsuarios.CurrentRow == null)
-                dgvUsuarios.Rows.Add(fila);
-            else
-                for (int i = 0; i < fila.Length; i++) if (i != 3) dgvUsuarios.CurrentRow.Cells[i].Value = fila[i];
-            Tema.Aviso(this, "Usuario guardado");
+            FilaUsuario actual = UsuarioSeleccionado();
+            if (!Validar(txtNombreCompleto, txtUsuario, cboRol)) return;
+            if (actual == null && !Validar(txtContrasena)) return;
+
+            RolUsuario rol = RolElegido().Value;
+            clsOdontologo vinculado = cboOdontologoVinculado.SelectedItem as clsOdontologo;
+            if (rol == RolUsuario.Odontologo && vinculado == null)
+            {
+                MessageBox.Show("Una cuenta de Odontólogo debe tener un odontólogo vinculado.", "DentoTacna",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                cboOdontologoVinculado.Focus();
+                return;
+            }
+
+            string usuario = txtUsuario.Text.Trim();
+            Cursor = Cursors.WaitCursor;   // el hash tarda un momento a propósito
+            try
+            {
+                negocioAcceso.GuardarUsuario(SesionUsuario.Actual, actual?.IdUsuario, usuario, txtNombreCompleto.Text.Trim(),
+                                             rol, rol == RolUsuario.Odontologo ? vinculado.idOdontologo : (int?)null,
+                                             txtContrasena.Text);
+            }
+            catch (Exception ex) when (EsAvisoDeAcceso(ex))
+            {
+                MessageBox.Show(ex.Message, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD("guardar el usuario", ex);
+                return;
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+                txtContrasena.Clear();
+            }
+
+            CargarUsuarios(usuario);
+            Tema.Aviso(this, actual == null ? "Usuario creado" : "Usuario guardado");
         }
 
+        /// <summary>Activa o desactiva la cuenta elegida (no se borra: conserva su historial).</summary>
         private void btnDesactivarUsuario_Click(object sender, EventArgs e)
         {
-            if (dgvUsuarios.CurrentRow == null) return;
-            dgvUsuarios.CurrentRow.Cells[colEstadoUsuario.Index].Value = "Inactivo";
-            chkUsuarioActivo.Checked = false;
-            Tema.Aviso(this, "Usuario desactivado");
+            FilaUsuario u = UsuarioSeleccionado();
+            if (u == null) return;
+            bool activar = !u.Activo;
+            if (MessageBox.Show((activar ? "¿Activar" : "¿Desactivar") + " la cuenta \"" + u.Usuario + "\"?" +
+                                (activar ? "" : "\nNo podrá iniciar sesión hasta que se vuelva a activar."),
+                                "DentoTacna", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                negocioAcceso.CambiarEstado(SesionUsuario.Actual, RegistroAdministrativo.Usuario, u.IdUsuario, activar);
+            }
+            catch (Exception ex) when (EsAvisoDeAcceso(ex))
+            {
+                MessageBox.Show(ex.Message, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD(activar ? "activar el usuario" : "desactivar el usuario", ex);
+                return;
+            }
+            CargarUsuarios(u.Usuario);
+            Tema.Aviso(this, activar ? "Usuario activado" : "Usuario desactivado");
+        }
+
+        /// <summary>
+        /// Errores que son un aviso para el usuario, no una falla: datos inválidos (ArgumentException),
+        /// sin permiso, o reglas de la BD (THROW 51001–51011: usuario repetido, propia cuenta, etc.).
+        /// </summary>
+        private static bool EsAvisoDeAcceso(Exception ex)
+        {
+            SqlException sql = ex as SqlException;
+            return ex is ArgumentException || ex is UnauthorizedAccessException ||
+                   (sql != null && sql.Number >= 51000 && sql.Number < 52000);
         }
     }
 }

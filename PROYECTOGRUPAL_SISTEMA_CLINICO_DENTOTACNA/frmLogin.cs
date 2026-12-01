@@ -1,5 +1,9 @@
 ﻿using System;
+using System.Data.SqlClient;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using CapaEntidad;
+using CapaNegocio;
 
 namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
@@ -28,45 +32,58 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 btnIngresar.PerformClick();
         }
 
-        private void btnIngresar_Click(object sender, EventArgs e)
+        /// <summary>
+        /// Valida contra dbo.Usuario (PBKDF2-HMAC-SHA256 en clsAcceso_N). El cálculo del hash
+        /// tarda un momento a propósito (600 000 iteraciones), así que corre fuera del hilo de la ventana.
+        /// </summary>
+        private async void btnIngresar_Click(object sender, EventArgs e)
         {
-            string usuario = txtUsuario.Text.Trim().ToLowerInvariant();
-            string contrasena = txtContrasenia.Text;
-
-            // TODO (pendiente BD): validar contra dbo.Usuario con SHA-256 + sal desde la Capa de Negocio.
-            // Mientras tanto se aceptan los usuarios de prueba del prototipo con cualquier contraseña.
-            string[] datos = BuscarUsuarioPrueba(usuario);
-            if (datos == null || contrasena == "")
+            if (!btnIngresar.Enabled) return;
+            string usuario = txtUsuario.Text.Trim(), clave = txtContrasenia.Text;
+            pnlError.Visible = false;
+            btnIngresar.Enabled = false;
+            SesionUsuario sesion;
+            try
             {
+                sesion = await Task.Run(() => new clsAcceso_N().Validar(usuario, clave));
+            }
+            catch (Exception ex) when (ex is SqlException || ex is InvalidOperationException)
+            {
+                if (!IsDisposed)
+                {
+                    lblError.Text = "No se pudo conectar. Revise la base de datos y la cadena \"DentoTacnaDB\".";
+                    pnlError.Visible = true;
+                }
+                return;
+            }
+            finally
+            {
+                if (!IsDisposed) btnIngresar.Enabled = true;
+            }
+            if (IsDisposed) return;
+            txtContrasenia.Clear();
+            if (sesion == null)
+            {
+                lblError.Text = "Usuario o contraseña incorrectos.";
                 pnlError.Visible = true;
+                txtContrasenia.Focus();
                 return;
             }
 
-            pnlError.Visible = false;
-            var principal = new frmPrincipal(datos[0], datos[1], datos[2], datos[3]);
-
-            Hide();
-            principal.ShowDialog();
-
-            if (principal.CerroSesion)
+            SesionUsuario.Actual = sesion;
+            using (var principal = new frmPrincipal(sesion))
             {
-                txtContrasenia.Clear();
-                Show();
-                txtContrasenia.Focus();
+                Hide();
+                principal.ShowDialog();
+                SesionUsuario.Actual = null;
+                if (principal.CerroSesion)
+                {
+                    Show();
+                    txtContrasenia.Focus();
+                }
+                else
+                    Close();
             }
-            else
-            {
-                Close();
-            }
-        }
-
-        private static string[] BuscarUsuarioPrueba(string usuario)
-        {
-            foreach (string[] u in DatosDemo.Usuarios)
-            {
-                if (u[0] == usuario) return u;
-            }
-            return null;
         }
 
         private void btnSalir_Click(object sender, EventArgs e)

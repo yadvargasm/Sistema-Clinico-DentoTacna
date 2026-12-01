@@ -6,6 +6,8 @@ namespace CapaEntidad
     public class clsAtencion
     {
         public int idAtencion { get; set; }
+        /// <summary>Quién la registró (dbo.Usuario); lo llena la Capa de Negocio con SesionUsuario.Actual.</summary>
+        public int? idUsuarioRegistro { get; set; }
         public int idPaciente { get; set; }
         public int idOdontologo { get; set; }
         /// <summary>Cita que se atendió (null si fue una atención sin cita).</summary>

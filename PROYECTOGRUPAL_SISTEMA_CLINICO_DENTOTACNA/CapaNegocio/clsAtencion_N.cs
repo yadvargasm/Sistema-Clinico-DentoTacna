@@ -64,6 +64,7 @@ namespace CapaNegocio
 
             try
             {
+                a.idUsuarioRegistro = SesionUsuario.Actual?.IdUsuario;
                 a.idAtencion = objAtencion.mtdRegistrarAtencion(a);
             }
             catch (SqlException ex) when (ex.Number >= 50000)

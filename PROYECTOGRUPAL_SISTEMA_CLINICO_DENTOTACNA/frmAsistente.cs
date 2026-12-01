@@ -21,9 +21,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private readonly List<Mensaje> conversacion = new List<Mensaje>();
         private readonly clsAsistente_N objAsistente = new clsAsistente_N();
-        // Id del usuario en dbo.Usuario para guardar el historial (ConsultaAsistente).
-        // Queda en null hasta que el login valide contra la BD; mientras tanto no se guarda historial.
-        private int? idUsuario = null;
+        // Id del usuario en dbo.Usuario para guardar el historial (ConsultaAsistente):
+        // el de la sesión abierta en frmLogin (null = sin sesión, no se guarda historial).
+        private readonly int? idUsuario = CapaEntidad.SesionUsuario.Actual?.IdUsuario;
         private string nombreUsuario = "Rosa";
         private string inicialesUsuario = "RT";
         private int anchoAnterior;
