@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "restore": {
+    "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaNegocio\\CapaNegocio.csproj": {}
+  },
+  "projects": {
+    "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaDatos\\CapaDatos.csproj": {
+      "restore": {
+        "projectUniqueName": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaDatos\\CapaDatos.csproj",
+        "projectName": "CapaDatos",
+        "projectPath": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaDatos\\CapaDatos.csproj",
+        "UsingMicrosoftNETSdk": false,
+        "frameworks": {
+          "net472": {
+            "projectReferences": {
+              "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaEntidad\\CapaEntidad.csproj": {
+                "projectPath": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaEntidad\\CapaEntidad.csproj"
+              }
+            }
+          }
+        }
+      },
+      "frameworks": {
+        "net472": {}
+      }
+    },
+    "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaEntidad\\CapaEntidad.csproj": {
+      "restore": {
+        "projectUniqueName": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaEntidad\\CapaEntidad.csproj",
+        "projectName": "CapaEntidad",
+        "projectPath": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaEntidad\\CapaEntidad.csproj",
+        "UsingMicrosoftNETSdk": false,
+        "frameworks": {
+          "net472": {
+            "projectReferences": {}
+          }
+        }
+      },
+      "frameworks": {
+        "net472": {}
+      }
+    },
+    "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaNegocio\\CapaNegocio.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaNegocio\\CapaNegocio.csproj",
+        "projectName": "CapaNegocio",
+        "projectPath": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaNegocio\\CapaNegocio.csproj",
+        "packagesPath": "C:\\Users\\WINDOWS11\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaNegocio\\obj\\",
+        "projectStyle": "PackageReference",
+        "skipContentFileWrite": true,
+        "UsingMicrosoftNETSdk": false,
+        "fallbackFolders": [
+          "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
+        ],
+        "configFilePaths": [
+          "C:\\Users\\WINDOWS11\\AppData\\Roaming\\NuGet\\NuGet.Config",
+          "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
+          "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
+        ],
+        "originalTargetFrameworks": [
+          "net472"
+        ],
+        "sources": {
+          "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net472": {
+            "projectReferences": {
+              "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaDatos\\CapaDatos.csproj": {
+                "projectPath": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaDatos\\CapaDatos.csproj"
+              },
+              "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaEntidad\\CapaEntidad.csproj": {
+                "projectPath": "C:\\Users\\WINDOWS11\\Downloads\\DentoTacna_Login_Roles_Asistente\\PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA\\CapaEntidad\\CapaEntidad.csproj"
+              }
+            }
+          }
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        }
+      },
+      "frameworks": {
+        "net472": {
+          "dependencies": {
+            "Anthropic": {
+              "target": "Package",
+              "version": "[13.14.0, )"
+            }
+          }
+        }
+      },
+      "runtimes": {
+        "win": {
+          "#import": []
+        },
+        "win-arm64": {
+          "#import": []
+        },
+        "win-x64": {
+          "#import": []
+        },
+        "win-x86": {
+          "#import": []
+        }
+      }
+    }
+  }
+}
