@@ -512,6 +512,21 @@ Los tres se corrigieron en "Panel principal — Bitácora" (más arriba):
 
 ---
 
+## Corrección 01/12/2026 — citas atendidas y cancelación
+
+Hallado en la revisión del commit `983fae9`.
+
+**Problema 1.** En Citas se podía elegir una cita *Atendida*, cambiarle el estado (a Cancelada, Programada…) o el paciente, odontólogo o tratamiento, y guardar. Solo se impedía pasar una cita *a* Atendida y reprogramarla. Así se saltaba la regla "una cita atendida no se puede cancelar" y la atención quedaba en la historia clínica con una cita cancelada o de otro paciente (que además ya no volvía a "por atender").
+
+- `clsCita_N.Validar`: si la cita original está Atendida, rechaza cambiar el estado y cambiar paciente, odontólogo o tratamiento. Observaciones y avisos sí se pueden editar.
+- `USP_ActualizarCita`: la misma regla en la BD y, además, rechaza poner el estado 5 (Atendida) a mano; ese estado solo lo pone `USP_RegistrarAtencion`.
+
+**Problema 2.** `USP_CancelarCita` revisaba el estado y después actualizaba, por separado. Si otro usuario registraba la atención entre ambos pasos, la cita quedaba Cancelada con atención. Ahora la condición va en el mismo `UPDATE` (`IdEstadoCita NOT IN (5, 6)`) y, si no se actualizó nada, devuelve el motivo (no existe, atendida o ya cancelada).
+
+**Al equipo:** volver a ejecutar `USP_ActualizarCita` y `USP_CancelarCita` de la sección 11 del script (son `CREATE OR ALTER`).
+
+---
+
 ## Pendientes
 
 ### Citas

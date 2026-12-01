@@ -952,6 +952,18 @@ BEGIN
                      AND (Fecha <> @Fecha OR Hora <> @Hora))
             THROW 50002, N'Una cita atendida no se puede reprogramar.', 1;
 
+        -- Una cita atendida ya tiene su atención: no cambia de estado (ni se cancela por aquí)
+        -- ni de paciente, odontólogo o tratamiento.
+        IF EXISTS (SELECT 1 FROM dbo.Cita
+                   WHERE IdCita = @IdCita AND IdEstadoCita = 5
+                     AND (@IdEstadoCita <> 5 OR IdPaciente <> @IdPaciente
+                          OR IdOdontologo <> @IdOdontologo OR IdTratamiento <> @IdTratamiento))
+            THROW 50002, N'Una cita atendida no puede cambiar de estado, paciente, odontólogo ni tratamiento.', 1;
+
+        -- "Atendida" solo la pone USP_RegistrarAtencion, junto con la atención.
+        IF @IdEstadoCita = 5 AND EXISTS (SELECT 1 FROM dbo.Cita WHERE IdCita = @IdCita AND IdEstadoCita <> 5)
+            THROW 50002, N'Para marcar la cita como Atendida registre la atención.', 1;
+
         IF EXISTS (SELECT 1 FROM dbo.EstadoCita WHERE IdEstadoCita = @IdEstadoCita AND OcupaHorario = 1)
            AND EXISTS (SELECT 1 FROM dbo.fn_CrucesCita(@IdCita, @IdPaciente, @IdOdontologo, @IdTratamiento, @Fecha, @Hora))
             THROW 50001, N'El horario se cruza con otra cita del odontólogo o del paciente.', 1;
@@ -973,12 +985,21 @@ CREATE OR ALTER PROCEDURE dbo.USP_CancelarCita
 AS
 BEGIN
     SET NOCOUNT ON;
-    IF EXISTS (SELECT 1 FROM dbo.Cita WHERE IdCita = @IdCita AND IdEstadoCita = 5)
-        THROW 50002, N'Una cita atendida no se puede cancelar.', 1;
-
+    -- La condición va en el mismo UPDATE: si otro usuario registra la atención en ese instante,
+    -- la cita no puede quedar Cancelada con una atención registrada.
     UPDATE dbo.Cita
     SET    IdEstadoCita = 6, FechaModificacion = SYSDATETIME()
-    WHERE  IdCita = @IdCita;
+    WHERE  IdCita = @IdCita AND IdEstadoCita NOT IN (5, 6);   -- Atendida, Cancelada
+
+    IF @@ROWCOUNT = 0
+    BEGIN
+        DECLARE @Estado TINYINT = (SELECT IdEstadoCita FROM dbo.Cita WHERE IdCita = @IdCita);
+        IF @Estado IS NULL
+            THROW 50003, N'La cita ya no existe.', 1;
+        IF @Estado = 5
+            THROW 50002, N'Una cita atendida no se puede cancelar.', 1;
+        THROW 50002, N'La cita ya está cancelada.', 1;
+    END
 END
 GO
 

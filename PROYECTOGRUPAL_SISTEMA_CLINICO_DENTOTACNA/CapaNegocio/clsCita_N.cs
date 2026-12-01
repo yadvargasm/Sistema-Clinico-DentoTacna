@@ -146,6 +146,16 @@ namespace CapaNegocio
             if (!nueva && c.idEstadoCita == clsEstadoCita.Atendida && original != null && original.idEstadoCita != clsEstadoCita.Atendida)
                 return "Para marcar la cita como Atendida registre la atención en Pacientes › Evolución " +
                        "(o use \"Marcar atendida\" en el panel principal).";
+            // Una cita atendida ya tiene su atención en la historia clínica: no cambia de estado
+            // (ni se cancela) ni de paciente, odontólogo o tratamiento. Solo se editan observaciones y avisos.
+            if (!nueva && original != null && original.idEstadoCita == clsEstadoCita.Atendida)
+            {
+                if (c.idEstadoCita != clsEstadoCita.Atendida)
+                    return "Una cita atendida no puede cambiar de estado ni cancelarse.";
+                if (c.idPaciente != original.idPaciente || c.idOdontologo != original.idOdontologo ||
+                    c.idTratamiento != original.idTratamiento)
+                    return "Una cita atendida no puede cambiar de paciente, odontólogo ni tratamiento.";
+            }
 
             bool reprograma = EsReprogramacion(c, original);
             if (reprograma && original.idEstadoCita == clsEstadoCita.Atendida)
