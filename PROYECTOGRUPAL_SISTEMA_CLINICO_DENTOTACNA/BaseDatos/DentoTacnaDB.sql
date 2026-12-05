@@ -1094,63 +1094,87 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE dbo.USP_RegistrarPaciente
-    @IdTipoDocumento    TINYINT,
-    @NumeroDocumento    VARCHAR(12),
-    @Nombres            NVARCHAR(60),
-    @Apellidos          NVARCHAR(60),
-    @FechaNacimiento    DATE          = NULL,
-    @Sexo               CHAR(1)       = NULL,
-    @Telefono           VARCHAR(20),
-    @Correo             NVARCHAR(100) = NULL,
-    @Direccion          NVARCHAR(200) = NULL,
-    @MotivoConsulta     NVARCHAR(300) = NULL,
-    @IdPrograma         TINYINT,
-    @NombreResponsable  NVARCHAR(120) = NULL,
-    @DNIResponsable     CHAR(8)       = NULL,
-    @IdUsuarioRegistro  INT           = NULL,
-    @IdPaciente         INT OUTPUT,
-    @NumeroHistoria     VARCHAR(10) OUTPUT
+    @IdTipoDocumento       TINYINT,
+    @NumeroDocumento       VARCHAR(12),
+    @Nombres               NVARCHAR(60),
+    @Apellidos             NVARCHAR(60),
+    @FechaNacimiento       DATE = NULL,
+    @Sexo                  CHAR(1) = NULL,
+    @Telefono              VARCHAR(20),
+    @Correo                NVARCHAR(100) = NULL,
+    @Direccion             NVARCHAR(200) = NULL,
+    @MotivoConsulta        NVARCHAR(300) = NULL,
+    @IdPrograma            TINYINT,
+    @NombreResponsable     NVARCHAR(120) = NULL,
+    @DNIResponsable        CHAR(8) = NULL,
+    @IdUsuarioRegistro     INT = NULL,
+    @IdPaciente            INT OUTPUT,
+    @NumeroHistoria        VARCHAR(10) OUTPUT,
+    @FechaVerificacionReniec DATE = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
-    INSERT INTO dbo.Paciente (IdTipoDocumento, NumeroDocumento, Nombres, Apellidos, FechaNacimiento, Sexo,
-                              Telefono, Correo, Direccion, MotivoConsulta, IdPrograma,
-                              NombreResponsable, DNIResponsable, IdUsuarioRegistro)
-    VALUES (@IdTipoDocumento, @NumeroDocumento, @Nombres, @Apellidos, @FechaNacimiento, @Sexo,
-            @Telefono, @Correo, @Direccion, @MotivoConsulta, @IdPrograma,
-            @NombreResponsable, @DNIResponsable, @IdUsuarioRegistro);
+
+    INSERT INTO dbo.Paciente (
+        IdTipoDocumento, NumeroDocumento,
+        Nombres, Apellidos, FechaNacimiento, Sexo,
+        Telefono, Correo, Direccion, MotivoConsulta,
+        IdPrograma, NombreResponsable, DNIResponsable,
+        IdUsuarioRegistro, FechaVerificacionReniec
+    )
+    VALUES (
+        @IdTipoDocumento, @NumeroDocumento,
+        @Nombres, @Apellidos, @FechaNacimiento, @Sexo,
+        @Telefono, @Correo, @Direccion, @MotivoConsulta,
+        @IdPrograma, @NombreResponsable, @DNIResponsable,
+        @IdUsuarioRegistro, @FechaVerificacionReniec
+    );
+
     SET @IdPaciente = SCOPE_IDENTITY();
-    SELECT @NumeroHistoria = NumeroHistoria FROM dbo.Paciente WHERE IdPaciente = @IdPaciente;
+
+    SELECT @NumeroHistoria = NumeroHistoria
+    FROM dbo.Paciente
+    WHERE IdPaciente = @IdPaciente;
 END
 GO
 
 CREATE OR ALTER PROCEDURE dbo.USP_ActualizarPaciente
-    @IdPaciente         INT,
-    @IdTipoDocumento    TINYINT,
-    @NumeroDocumento    VARCHAR(12),
-    @Nombres            NVARCHAR(60),
-    @Apellidos          NVARCHAR(60),
-    @FechaNacimiento    DATE          = NULL,
-    @Sexo               CHAR(1)       = NULL,
-    @Telefono           VARCHAR(20),
-    @Correo             NVARCHAR(100) = NULL,
-    @Direccion          NVARCHAR(200) = NULL,
-    @MotivoConsulta     NVARCHAR(300) = NULL,
-    @IdPrograma         TINYINT,
-    @NombreResponsable  NVARCHAR(120) = NULL,
-    @DNIResponsable     CHAR(8)       = NULL
+    @IdPaciente            INT,
+    @IdTipoDocumento       TINYINT,
+    @NumeroDocumento       VARCHAR(12),
+    @Nombres               NVARCHAR(60),
+    @Apellidos             NVARCHAR(60),
+    @FechaNacimiento       DATE = NULL,
+    @Sexo                  CHAR(1) = NULL,
+    @Telefono              VARCHAR(20),
+    @Correo                NVARCHAR(100) = NULL,
+    @Direccion             NVARCHAR(200) = NULL,
+    @MotivoConsulta        NVARCHAR(300) = NULL,
+    @IdPrograma            TINYINT,
+    @NombreResponsable     NVARCHAR(120) = NULL,
+    @DNIResponsable        CHAR(8) = NULL,
+    @FechaVerificacionReniec DATE = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
+
     UPDATE dbo.Paciente
-    SET    -- Si cambia el documento, la verificación RENIEC anterior ya no vale.
-           FechaVerificacionReniec = CASE WHEN IdTipoDocumento = @IdTipoDocumento AND NumeroDocumento = @NumeroDocumento
-                                          THEN FechaVerificacionReniec END,
-           IdTipoDocumento = @IdTipoDocumento, NumeroDocumento = @NumeroDocumento,
-           Nombres = @Nombres, Apellidos = @Apellidos, FechaNacimiento = @FechaNacimiento, Sexo = @Sexo,
-           Telefono = @Telefono, Correo = @Correo, Direccion = @Direccion, MotivoConsulta = @MotivoConsulta,
-           IdPrograma = @IdPrograma, NombreResponsable = @NombreResponsable, DNIResponsable = @DNIResponsable
-    WHERE  IdPaciente = @IdPaciente;
+    SET
+        FechaVerificacionReniec = @FechaVerificacionReniec,
+        IdTipoDocumento = @IdTipoDocumento,
+        NumeroDocumento = @NumeroDocumento,
+        Nombres = @Nombres,
+        Apellidos = @Apellidos,
+        FechaNacimiento = @FechaNacimiento,
+        Sexo = @Sexo,
+        Telefono = @Telefono,
+        Correo = @Correo,
+        Direccion = @Direccion,
+        MotivoConsulta = @MotivoConsulta,
+        IdPrograma = @IdPrograma,
+        NombreResponsable = @NombreResponsable,
+        DNIResponsable = @DNIResponsable
+    WHERE IdPaciente = @IdPaciente;
 END
 GO
 
