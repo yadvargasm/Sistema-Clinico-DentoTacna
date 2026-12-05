@@ -248,6 +248,10 @@ namespace CapaDatos
             cmd.Parameters.Add("@NumeroDocumento", SqlDbType.VarChar, 12).Value = p.numeroDocumento;
             cmd.Parameters.Add("@Nombres", SqlDbType.NVarChar, 60).Value = p.nombres;
             cmd.Parameters.Add("@Apellidos", SqlDbType.NVarChar, 60).Value = p.apellidos;
+            cmd.Parameters.Add("@FechaVerificacionReniec", SqlDbType.Date).Value =
+            p.fechaVerificacionReniec.HasValue
+            ? (object)p.fechaVerificacionReniec.Value.Date
+            : DBNull.Value;
             cmd.Parameters.Add("@FechaNacimiento", SqlDbType.Date).Value = p.fechaNacimiento.HasValue ? (object)p.fechaNacimiento.Value.Date : DBNull.Value;
             cmd.Parameters.Add("@Sexo", SqlDbType.Char, 1).Value = Nulo(p.sexo);
             cmd.Parameters.Add("@Telefono", SqlDbType.VarChar, 20).Value = p.telefono;

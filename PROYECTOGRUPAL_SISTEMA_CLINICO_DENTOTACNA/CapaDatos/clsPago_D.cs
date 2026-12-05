@@ -30,7 +30,7 @@ namespace CapaDatos
         }
 
         /// <summary>
-        /// Guarda el pago en UNA transacción (todo o nada):
+        /// Guarda el pago en UNA transacción (todo o nada):    
         ///   1. USP_RegistrarPago        -> el recibo (cabecera); devuelve el Id del pago.
         ///   2. USP_RegistrarPagoDetalle -> una vez por cada cargo de p.Detalle.
         /// Si algo falla, se hace Rollback y no queda un pago a medias.

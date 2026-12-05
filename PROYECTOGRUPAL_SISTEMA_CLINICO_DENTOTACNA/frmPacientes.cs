@@ -19,6 +19,8 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         private readonly clsOdontologo_N negocioOdontologo = new clsOdontologo_N();
         private readonly clsTratamiento_N negocioTratamiento = new clsTratamiento_N();
         private readonly clsAtencion_N negocioAtencion = new clsAtencion_N();
+        private readonly clsReniec_N objReniec = new clsReniec_N();
+        private DateTime? fechaVerificacionReniec = null;
 
         /// <summary>La ficha abierta tal como está en la BD (null = paciente nuevo sin guardar).</summary>
         private clsPaciente pacienteActual;
@@ -224,6 +226,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
 
             pacienteActual = p;
+            fechaVerificacionReniec = p.fechaVerificacionReniec;
             cargando = true;
 
             Seleccionar<clsTipoDocumento>(cboTipoDoc, t => t.idTipoDocumento == p.idTipoDocumento);
@@ -263,7 +266,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         {
             pacienteActual = null;
             cargando = true;
-
+            fechaVerificacionReniec = null;
             if (cboTipoDoc.Items.Count > 0) cboTipoDoc.SelectedIndex = 0;
             txtNumDoc.Clear();
             txtHistoria.Text = "Se genera al guardar";
@@ -320,18 +323,60 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             pnlReniecOk.Visible = false;
         }
 
-        private void btnReniec_Click(object sender, EventArgs e)
+        private async void btnReniec_Click(object sender, EventArgs e)
         {
             string dni = txtNumDoc.Text.Trim();
-            if (dni.Length != 8 || !dni.All(char.IsDigit))
+
+            pnlReniecOk.Visible = false;
+
+            if (dni.Length != 8 || !dni.All(c => c >= '0' && c <= '9'))
             {
                 Tema.Aviso(this, "El DNI debe tener 8 dígitos");
                 return;
             }
-            // TODO (pendiente): conectar con el servicio de consulta RENIEC que contrate la clínica.
-            lblReniecOk.Text = "Datos verificados con RENIEC hoy. Nombres y apellidos completados automáticamente.";
-            pnlReniecOk.Visible = true;
-            Tema.Aviso(this, "Consulta a RENIEC correcta");
+
+            try
+            {
+                btnReniec.Enabled = false;
+                txtNumDoc.Enabled = false;
+                btnReniec.Text = "Consultando...";
+
+                clsRespuestaReniec respuesta =
+                    await objReniec.ConsultarDni(dni);
+
+                if (respuesta != null && respuesta.success &&
+                    respuesta.data != null && respuesta.data.dni == dni)
+                {
+                    txtNombres.Text = respuesta.data.nombres;
+
+                    txtApellidos.Text =
+                        respuesta.data.apellido_paterno + " " +
+                        respuesta.data.apellido_materno;
+
+                    lblReniecOk.Text =
+                        "Datos verificados con RENIEC hoy. " +
+                        "Nombres y apellidos completados automáticamente.";
+
+                    fechaVerificacionReniec = DateTime.Now;
+                    pnlReniecOk.Visible = true;
+
+                    Tema.Aviso(this, "Consulta a RENIEC correcta");
+                }
+                else
+                {
+                    Tema.Aviso(this, "No se pudo verificar el DNI.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Tema.Aviso(this, "Error al consultar RENIEC: " + ex.Message);
+            }
+            finally
+            {
+                btnReniec.Enabled = true;
+                txtNumDoc.Enabled = true;
+                btnReniec.Text = "RENIEC";
+            }
         }
 
         private void btnNuevo_Click(object sender, EventArgs e)
@@ -355,6 +400,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 numeroDocumento = txtNumDoc.Text,
                 nombres = txtNombres.Text,
                 apellidos = txtApellidos.Text,
+                fechaVerificacionReniec = fechaVerificacionReniec,
                 fechaNacimiento = dtpNacimiento.Checked ? dtpNacimiento.Value.Date : (DateTime?)null,
                 sexo = cboSexo.SelectedIndex == 0 ? "F" : cboSexo.SelectedIndex == 1 ? "M" : null,
                 telefono = txtTelefono.Text,
@@ -1268,6 +1314,30 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 flpImagenes.Controls.Add(mini);
                 flpImagenes.Controls.SetChildIndex(mini, flpImagenes.Controls.Count - 2);
                 Tema.Aviso(this, "Imagen agregada a la ficha");
+            }
+        }
+
+        private void txtTelefono_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            if(!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar))
+            {
+                e.Handled = true;  
+            }
+        }
+
+        private void txtDniResponsable_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            if (!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar))
+            {
+                e.Handled = true;
+            }
+        }
+
+        private void txtNumDoc_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            if (!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar))
+            {
+                e.Handled = true;
             }
         }
     }

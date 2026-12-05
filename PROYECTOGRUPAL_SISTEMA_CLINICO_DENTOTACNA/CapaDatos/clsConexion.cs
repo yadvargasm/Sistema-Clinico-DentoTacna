@@ -12,18 +12,19 @@ namespace CapaDatos
     /// </summary>
     public class clsConexion
     {
-        private const string NombreCadena = "DentoTacnaDB";
+        //private const string NombreCadena = "DentoTacnaDB";
 
-        private readonly SqlConnection conexion = new SqlConnection(ObtenerCadena());
+        //private readonly SqlConnection conexion = new SqlConnection(ObtenerCadena());
 
-        private static string ObtenerCadena()
-        {
-            ConnectionStringSettings cadena = ConfigurationManager.ConnectionStrings[NombreCadena];
-            if (cadena == null || string.IsNullOrWhiteSpace(cadena.ConnectionString))
-                throw new InvalidOperationException(
-                    "Falta la cadena de conexión \"" + NombreCadena + "\" en App.config.");
-            return cadena.ConnectionString;
-        }
+        //private static string ObtenerCadena()
+        //{
+        //    ConnectionStringSettings cadena = ConfigurationManager.ConnectionStrings[NombreCadena];
+        //    if (cadena == null || string.IsNullOrWhiteSpace(cadena.ConnectionString))
+        //        throw new InvalidOperationException(
+        //            "Falta la cadena de conexión \"" + NombreCadena + "\" en App.config.");
+        //    return cadena.ConnectionString;
+        //}
+        public SqlConnection conexion = new SqlConnection("server=DESKTOP-BKJ5KNS; database= DentoTacna_DB; integrated security= true");
 
         public SqlConnection mtdAbrirConexion()
         {
