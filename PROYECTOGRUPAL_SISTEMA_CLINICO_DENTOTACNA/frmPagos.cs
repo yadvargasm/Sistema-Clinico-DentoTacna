@@ -1,13 +1,28 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
+using CapaEntidad;
+using CapaNegocio;
 
 namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
+    /// <summary>
+    /// Pagos: buscar paciente, marcar cargos de su plan y cobrar.
+    ///   - btnCobrar   -> pago a mano (efectivo, tarjeta, Yape, Plin o transferencia).
+    ///   - btnCobrarQR -> Mercado Pago: el paciente escanea el QR y el pago se registra solo.
+    /// El formulario solo habla con la Capa de Negocio (clsPago_N y clsPaciente_N).
+    /// </summary>
     public partial class frmPagos : Form
     {
-        private int siguienteRecibo = 4519;
-        private readonly Dictionary<Control, int> posicionOriginal = new Dictionary<Control, int>();
+        private clsPago_N negocioPago = new clsPago_N();
+        private clsPaciente_N negocioPaciente = new clsPaciente_N();
+
+        private clsPaciente pacienteActual = null;                       // paciente elegido
+        private List<clsPaciente> pacientesEncontrados = new List<clsPaciente>();   // resultados de la búsqueda
+        private int idPacienteInicial = 0;                               // si se abre desde "Cobrar" del panel
+
+        // Posición original de los controles que suben cuando el método no pide N.° de operación.
+        private Dictionary<Control, int> posicionOriginal = new Dictionary<Control, int>();
 
         public frmPagos()
         {
@@ -15,52 +30,290 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             Tema.Aplicar(this);
             Tema.PintarEtiquetas(dgvPagosHoy, "colTipo");
 
-            cboMetodo.Items.AddRange(DatosDemo.MetodosPago);
-            cboMetodo.SelectedIndex = 0;
-
-            // Controles que suben cuando no se pide N.° de operación (pago en efectivo).
-            foreach (Control c in new Control[] { lblRecibo, txtRecibo, lblMonto, txtMonto, pnlResumen, btnCancelar, btnCobrar })
-                posicionOriginal[c] = c.Top;
-
-            // TODO (pendiente BD): leer cargos pendientes del paciente (vw_CargoSaldo) y pagos del día (vw_Pagos).
-            foreach (object[] c in DatosDemo.SaldosPlan)
+            Control[] controlesQueSeMueven = { lblRecibo, txtRecibo, lblMonto, txtMonto, pnlResumen, btnCancelar, btnCobrar };
+            foreach (Control c in controlesQueSeMueven)
             {
-                decimal total = (decimal)c[4], cuenta = (decimal)c[5];
-                dgvCargos.Rows.Add(c[0], c[1], c[2], c[3], Tema.Dinero(total), Tema.Dinero(cuenta), Tema.Dinero(total - cuenta));
+                posicionOriginal[c] = c.Top;
+            }
+        }
+
+        /// <summary>Abre Pagos con el paciente ya elegido (botón "Cobrar" del panel principal).</summary>
+        public frmPagos(int idPaciente) : this()
+        {
+            idPacienteInicial = idPaciente;
+        }
+
+        // ============================================================ Al abrir
+
+        private void frmPagos_Load(object sender, EventArgs e)
+        {
+            try
+            {
+                CargarMetodosPago();
+                CargarPagosHoy();
+
+                if (idPacienteInicial > 0)
+                {
+                    ElegirPaciente(negocioPaciente.mtdObtenerPaciente(idPacienteInicial));
+                }
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD(ex);
+            }
+
+            if (!clsPago_N.PasarelaDisponible)
+            {
+                lblPasarelaDesc.Text = "Para activarla, configure la variable de Windows " + clsMercadoPago.VariableToken + ".";
+            }
+            ActualizarFormulario();
+        }
+
+        private void CargarMetodosPago()
+        {
+            cboMetodo.Items.Clear();
+            foreach (clsMetodoPago metodo in negocioPago.mtdListarMetodosManuales())
+            {
+                cboMetodo.Items.Add(metodo);   // el combo muestra metodo.ToString() = el nombre
+            }
+            if (cboMetodo.Items.Count > 0)
+            {
+                cboMetodo.SelectedIndex = 0;
+            }
+        }
+
+        // ============================================================ Buscar paciente
+
+        private void btnBuscarPaciente_Click(object sender, EventArgs e)
+        {
+            BuscarPaciente();
+        }
+
+        private void txtPaciente_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;   // evita el sonido de Windows
+                BuscarPaciente();
+            }
+        }
+
+        private void BuscarPaciente()
+        {
+            string texto = txtPaciente.Text.Trim();
+            if (texto.Length < 2)
+            {
+                Aviso("Escriba al menos 2 letras o números para buscar.");
+                return;
+            }
+
+            try
+            {
+                pacientesEncontrados = negocioPaciente.mtdBuscarPacientes(texto, null);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD(ex);
+                return;
+            }
+
+            if (pacientesEncontrados.Count == 0)
+            {
+                Aviso("No se encontró ningún paciente con \"" + texto + "\".");
+            }
+            else if (pacientesEncontrados.Count == 1)
+            {
+                ElegirPaciente(pacientesEncontrados[0]);
+            }
+            else
+            {
+                // Varios resultados: se muestran en la lista para que elija uno.
+                lstPacientes.Items.Clear();
+                foreach (clsPaciente p in pacientesEncontrados)
+                {
+                    lstPacientes.Items.Add(p.NombreCompleto + "  —  " + p.numeroHistoria);
+                }
+                lstPacientes.Visible = true;
+                lstPacientes.BringToFront();
+            }
+        }
+
+        private void lstPacientes_Click(object sender, EventArgs e)
+        {
+            int posicion = lstPacientes.SelectedIndex;
+            if (posicion >= 0)
+            {
+                ElegirPaciente(pacientesEncontrados[posicion]);
+            }
+        }
+
+        private void ElegirPaciente(clsPaciente paciente)
+        {
+            lstPacientes.Visible = false;
+            pacienteActual = paciente;
+            if (paciente == null)
+            {
+                return;
+            }
+
+            txtPaciente.Text = paciente.NombreCompleto + " — " + paciente.numeroHistoria;
+            lblCargos.Text = "Saldos del plan de tratamiento — " + paciente.NombreCompleto + " (" + paciente.numeroHistoria + ")";
+            CargarCargos();
+        }
+
+        // ============================================================ Tablas
+
+        /// <summary>Llena la tabla de saldos con los cargos pendientes del paciente.</summary>
+        private void CargarCargos()
+        {
+            dgvCargos.Rows.Clear();
+            if (pacienteActual == null)
+            {
+                return;
+            }
+
+            try
+            {
+                foreach (clsCargoPendiente cargo in negocioPago.mtdCargosPendientes(pacienteActual.idPaciente))
+                {
+                    string fecha = "—";
+                    if (cargo.fecha.HasValue)
+                    {
+                        fecha = cargo.fecha.Value.ToString("dd/MM/yyyy");
+                    }
+
+                    int fila = dgvCargos.Rows.Add(false, cargo.tratamiento, cargo.piezaDental, fecha,
+                                                  Tema.Dinero(cargo.total), Tema.Dinero(cargo.aCuenta), Tema.Dinero(cargo.saldo));
+                    dgvCargos.Rows[fila].Tag = cargo;   // la fila guarda su cargo para usarlo al cobrar
+                }
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD(ex);
+            }
+
+            if (dgvCargos.Rows.Count == 0)
+            {
+                lblCargos.Text = lblCargos.Text + " · sin saldos pendientes";
             }
             dgvCargos.ClearSelection();
-            foreach (object[] p in DatosDemo.PagosHoy)
-                dgvPagosHoy.Rows.Add(p[0], p[1], p[2], p[3], p[4], p[5], p[6], Tema.Dinero((decimal)p[7]));
+            ActualizarFormulario();
+        }
+
+        private void CargarPagosHoy()
+        {
+            List<clsPago> pagos = negocioPago.mtdPagosDelDia(DateTime.Today);
+            decimal totalDia = 0;
+
+            dgvPagosHoy.Rows.Clear();
+            foreach (clsPago p in pagos)
+            {
+                string operacion = p.numeroOperacion;
+                if (operacion == "")
+                {
+                    operacion = "—";
+                }
+                dgvPagosHoy.Rows.Add(p.hora.ToString(@"hh\:mm"), p.numeroRecibo, p.paciente, p.concepto,
+                                     p.tipo, p.metodo, operacion, Tema.Dinero(p.total));
+                totalDia = totalDia + p.total;
+            }
             dgvPagosHoy.ClearSelection();
 
-            cboMetodo.SelectedIndexChanged += (s, e) => ActualizarFormulario();
-            rbPagoTotal.CheckedChanged += (s, e) => ActualizarFormulario();
-            txtMonto.TextChanged += (s, e) => ActualizarFormulario();
+            if (pagos.Count == 1)
+            {
+                lblResumenMetodos.Text = "1 pago";
+            }
+            else
+            {
+                lblResumenMetodos.Text = pagos.Count + " pagos";
+            }
+            lblTotalDia.Text = "Total del día: " + Tema.Dinero(totalDia);
+        }
 
-            ActualizarFormulario();
-            ActualizarResumenDia();
+        /// <summary>Los cargos marcados con el check, en el orden de la tabla.</summary>
+        private List<clsCargoPendiente> CargosSeleccionados()
+        {
+            List<clsCargoPendiente> lista = new List<clsCargoPendiente>();
+            foreach (DataGridViewRow fila in dgvCargos.Rows)
+            {
+                bool marcado = Convert.ToBoolean(fila.Cells[colSel.Index].Value);
+                if (marcado && fila.Tag != null)
+                {
+                    lista.Add((clsCargoPendiente)fila.Tag);
+                }
+            }
+            return lista;
         }
 
         private decimal TotalSeleccionado()
         {
             decimal total = 0;
-            foreach (DataGridViewRow f in dgvCargos.Rows)
+            foreach (clsCargoPendiente cargo in CargosSeleccionados())
             {
-                if (Convert.ToBoolean(f.Cells[colSel.Index].Value))
-                    total += Tema.Numero(Convert.ToString(f.Cells[colSaldo.Index].Value).Replace(" ", ""));
+                total = total + cargo.saldo;
             }
             return total;
         }
 
+        // ============================================================ Actualizar pantalla
+
+        private void cboMetodo_SelectedIndexChanged(object sender, EventArgs e) { ActualizarFormulario(); }
+        private void rbPagoTotal_CheckedChanged(object sender, EventArgs e) { ActualizarFormulario(); }
+        private void txtMonto_TextChanged(object sender, EventArgs e) { ActualizarFormulario(); }
+
+        // El check de la tabla se aplica apenas se marca (sin esperar a salir de la celda).
+        private void dgvCargos_CurrentCellDirtyStateChanged(object sender, EventArgs e)
+        {
+            if (dgvCargos.IsCurrentCellDirty)
+            {
+                dgvCargos.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            }
+        }
+
+        private void dgvCargos_CellValueChanged(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex >= 0 && e.ColumnIndex == colSel.Index)
+            {
+                ActualizarFormulario();
+            }
+        }
+
+        /// <summary>Muestra u oculta el N.° de operación y recalcula los montos de los botones.</summary>
         private void ActualizarFormulario()
         {
-            string metodo = Convert.ToString(cboMetodo.SelectedItem);
-            bool pideOperacion = metodo != "Efectivo";
+            clsMetodoPago metodo = cboMetodo.SelectedItem as clsMetodoPago;
+            bool pideOperacion = metodo != null && metodo.requiereOperacion;
+
             pnlOperacion.Visible = pideOperacion;
-            txtOperacion.PlaceholderText = metodo == "Tarjeta" ? "Últimos 4 dígitos / voucher" : "N.° de operación para verificar";
-            foreach (var par in posicionOriginal)
-                par.Key.Top = pideOperacion ? par.Value : par.Value - 64;
-            pnlRegistrarPago.Height = pideOperacion ? 548 : 484;
+            if (metodo != null && metodo.nombre == "Tarjeta")
+            {
+                txtOperacion.PlaceholderText = "Últimos 4 dígitos / voucher";
+            }
+            else
+            {
+                txtOperacion.PlaceholderText = "N.° de operación para verificar";
+            }
+
+            // Si no se pide N.° de operación, los controles de abajo suben 64 píxeles.
+            foreach (KeyValuePair<Control, int> par in posicionOriginal)
+            {
+                if (pideOperacion)
+                {
+                    par.Key.Top = par.Value;
+                }
+                else
+                {
+                    par.Key.Top = par.Value - 64;
+                }
+            }
+            if (pideOperacion)
+            {
+                pnlRegistrarPago.Height = 548;
+            }
+            else
+            {
+                pnlRegistrarPago.Height = 484;
+            }
             pnlPasarela.Top = pnlRegistrarPago.Bottom + 14;
 
             decimal seleccionado = TotalSeleccionado();
@@ -79,95 +332,155 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 lblVuelto.Text = Tema.Dinero(Math.Max(monto - seleccionado, 0));
                 btnCobrar.Text = "Cobrar " + Tema.Dinero(seleccionado);
             }
-        }
 
-        private void ActualizarResumenDia()
-        {
-            decimal total = 0, efectivo = 0, tarjeta = 0, billetera = 0, transferencia = 0;
-            foreach (DataGridViewRow f in dgvPagosHoy.Rows)
-            {
-                decimal v = Tema.Numero(Convert.ToString(f.Cells[colImportePago.Index].Value).Replace(" ", ""));
-                total += v;
-                switch (Convert.ToString(f.Cells[colMetodo.Index].Value))
-                {
-                    case "Efectivo": efectivo += v; break;
-                    case "Tarjeta": tarjeta += v; break;
-                    case "Yape":
-                    case "Plin": billetera += v; break;
-                    default: transferencia += v; break;
-                }
-            }
-            int n = dgvPagosHoy.Rows.Count;
-            lblResumenMetodos.Text = n + (n == 1 ? " pago" : " pagos") + " · Efectivo " + Tema.Dinero(efectivo) + " · Tarjeta " + Tema.Dinero(tarjeta) +
-                                     " · Yape/Plin " + Tema.Dinero(billetera) + " · Transferencia " + Tema.Dinero(transferencia);
-            lblTotalDia.Text = "Total del día: " + Tema.Dinero(total);
-        }
-
-        // El check de la tabla se aplica apenas se marca (sin esperar a salir de la celda).
-        private void dgvCargos_CurrentCellDirtyStateChanged(object sender, EventArgs e)
-        {
-            if (dgvCargos.IsCurrentCellDirty) dgvCargos.CommitEdit(DataGridViewDataErrorContexts.Commit);
-        }
-
-        private void dgvCargos_CellValueChanged(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex >= 0 && e.ColumnIndex == colSel.Index) ActualizarFormulario();
+            // El QR solo se activa si hay token de Mercado Pago y cargos marcados.
+            btnCobrarQR.Enabled = clsPago_N.PasarelaDisponible && seleccionado > 0;
         }
 
         private void btnCancelar_Click(object sender, EventArgs e)
         {
+            LimpiarCobro();
+        }
+
+        private void LimpiarCobro()
+        {
             rbPagoTotal.Checked = true;
-            cboMetodo.SelectedIndex = 0;
+            if (cboMetodo.Items.Count > 0)
+            {
+                cboMetodo.SelectedIndex = 0;
+            }
             txtOperacion.Clear();
             txtMonto.Clear();
             ActualizarFormulario();
         }
+
+        /// <summary>Después de cobrar: limpia, recarga saldos y pagos del día.</summary>
+        private void DespuesDeCobrar()
+        {
+            LimpiarCobro();
+            try
+            {
+                CargarCargos();
+                CargarPagosHoy();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD(ex);
+            }
+        }
+
+        // ============================================================ Cobro a mano
 
         private void btnCobrar_Click(object sender, EventArgs e)
         {
-            decimal seleccionado = TotalSeleccionado();
-            decimal monto = Tema.Numero(txtMonto.Text);
-            string metodo = Convert.ToString(cboMetodo.SelectedItem);
-
-            if (seleccionado <= 0) { Aviso("Marque al menos un cargo para cobrar."); return; }
-            if (monto <= 0) { Aviso("Ingrese el monto recibido."); txtMonto.Focus(); return; }
-            if (metodo != "Efectivo" && txtOperacion.Text.Trim() == "") { Aviso("Ingrese el N.° de operación para poder verificar el pago."); txtOperacion.Focus(); return; }
-            if (rbPagoTotal.Checked && monto < seleccionado) { Aviso("El monto recibido es menor al total. Use \"A cuenta\" para un pago parcial."); return; }
-
-            // TODO (pendiente BD): registrar Pago + PagoDetalle con la Capa de Negocio.
-            decimal aplicado = Math.Min(monto, seleccionado);
-            decimal porRepartir = aplicado;
-            var conceptos = new List<string>();
-            foreach (DataGridViewRow f in dgvCargos.Rows)
+            if (pacienteActual == null)
             {
-                if (!Convert.ToBoolean(f.Cells[colSel.Index].Value) || porRepartir <= 0) continue;
-                decimal total = Tema.Numero(Convert.ToString(f.Cells[colTotal.Index].Value).Replace(" ", ""));
-                decimal cuenta = Tema.Numero(Convert.ToString(f.Cells[colCuenta.Index].Value).Replace(" ", ""));
-                decimal abono = Math.Min(total - cuenta, porRepartir);
-                porRepartir -= abono;
-                cuenta += abono;
-                f.Cells[colCuenta.Index].Value = Tema.Dinero(cuenta);
-                f.Cells[colSaldo.Index].Value = Tema.Dinero(total - cuenta);
-                if (total - cuenta <= 0) f.Cells[colSel.Index].Value = false;
-                conceptos.Add(Convert.ToString(f.Cells[colConcepto.Index].Value) + " " + Convert.ToString(f.Cells[colPieza.Index].Value));
+                Aviso("Busque y elija un paciente.");
+                txtPaciente.Focus();
+                return;
             }
 
-            string recibo = "R-" + siguienteRecibo.ToString("000000");
-            dgvPagosHoy.Rows.Insert(0, DateTime.Now.ToString("HH:mm"), recibo, "María Elena Castillo", string.Join(", ", conceptos),
-                rbPagoTotal.Checked ? "Total" : "A cuenta", metodo, metodo == "Efectivo" ? "—" : txtOperacion.Text.Trim(), Tema.Dinero(aplicado));
-            dgvPagosHoy.ClearSelection();
-            siguienteRecibo++;
-            txtRecibo.Text = "R-" + siguienteRecibo.ToString("000000");
-            txtOperacion.Clear();
-            txtMonto.Clear();
-            ActualizarResumenDia();
-            ActualizarFormulario();
-            Tema.Aviso(this, "Pago registrado con recibo " + recibo);
+            clsMetodoPago metodo = cboMetodo.SelectedItem as clsMetodoPago;
+
+            clsPago pago = new clsPago();
+            pago.idPaciente = pacienteActual.idPaciente;
+            if (metodo != null)
+            {
+                pago.idMetodoPago = metodo.idMetodoPago;
+            }
+            pago.numeroOperacion = txtOperacion.Text;
+            pago.montoRecibido = Tema.Numero(txtMonto.Text);
+
+            string mensaje;
+            bool guardado;
+            try
+            {
+                guardado = negocioPago.mtdRegistrarPago(pago, CargosSeleccionados(), rbPagoTotal.Checked, out mensaje);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorBD(ex);
+                return;
+            }
+
+            if (!guardado)
+            {
+                Aviso(mensaje);   // la Capa de Negocio explica qué falta
+                return;
+            }
+
+            Tema.Aviso(this, mensaje);   // "Pago registrado con recibo R-000123"
+            DespuesDeCobrar();
         }
 
-        private static void Aviso(string mensaje)
+        // ============================================================ Cobro con QR (Mercado Pago)
+
+        private async void btnCobrarQR_Click(object sender, EventArgs e)
+        {
+            if (pacienteActual == null)
+            {
+                Aviso("Busque y elija un paciente.");
+                txtPaciente.Focus();
+                return;
+            }
+
+            // Pago total: todo el saldo marcado. A cuenta: lo escrito en "Monto".
+            decimal seleccionado = TotalSeleccionado();
+            decimal monto = seleccionado;
+            if (rbACuenta.Checked)
+            {
+                monto = Math.Min(Tema.Numero(txtMonto.Text), seleccionado);
+            }
+
+            // Paso 1: pedir el link de pago a Mercado Pago (todavía no se guarda nada en la BD).
+            clsCobroQR cobro;
+            btnCobrarQR.Enabled = false;
+            Cursor = Cursors.WaitCursor;
+            try
+            {
+                cobro = await negocioPago.mtdIniciarCobroQR(pacienteActual.idPaciente, pacienteActual.NombreCompleto,
+                                                            CargosSeleccionados(), monto);
+            }
+            catch (ArgumentException ex)
+            {
+                Aviso(ex.Message);   // validación de la Capa de Negocio
+                return;
+            }
+            catch (Exception ex)
+            {
+                Aviso("No se pudo crear el cobro en Mercado Pago." + Environment.NewLine + ex.Message);
+                return;
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+                ActualizarFormulario();
+            }
+
+            // Paso 2: la ventana del QR espera el pago y lo registra cuando se aprueba.
+            frmCobroQR ventana = new frmCobroQR(cobro, negocioPago);
+            ventana.ShowDialog(TopLevelControl);   // TopLevelControl = el formulario principal
+            if (ventana.NumeroRecibo != "")
+            {
+                Tema.Aviso(this, "Pago con QR registrado: recibo " + ventana.NumeroRecibo);
+            }
+            ventana.Dispose();
+
+            DespuesDeCobrar();
+        }
+
+        // ============================================================ Mensajes
+
+        private void Aviso(string mensaje)
         {
             MessageBox.Show(mensaje, "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private void MostrarErrorBD(Exception ex)
+        {
+            MessageBox.Show("No se pudo consultar la base de datos." + Environment.NewLine + ex.Message + Environment.NewLine +
+                            "Revise App.config y que se ejecutó BaseDatos/Pagos_Pasarela.sql.",
+                            "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

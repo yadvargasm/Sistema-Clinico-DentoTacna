@@ -399,8 +399,8 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             AbrirFormulario(new frmPacientes(proximaCita.idPaciente, 0), btnPacientes);
         }
 
-        // Pagos es otro módulo: por ahora se abre sin el paciente elegido.
-        private void btnCobrar_Click(object sender, EventArgs e) { AbrirFormulario(new frmPagos(), btnPagos); }
+        // "Cobrar" abre Pagos con el próximo paciente ya elegido.
+        private void btnCobrar_Click(object sender, EventArgs e) { AbrirFormulario(new frmPagos(proximaCita != null ? proximaCita.idPaciente : 0), btnPagos); }
 
         // ------------------------------------------- Recordatorios (WhatsApp)
 
