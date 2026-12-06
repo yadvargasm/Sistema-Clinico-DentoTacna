@@ -6,22 +6,15 @@ using CapaNegocio;
 
 namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
-    /// <summary>
-    /// Pagos: buscar paciente, marcar cargos de su plan y cobrar.
-    ///   - btnCobrar   -> pago a mano (efectivo, tarjeta, Yape, Plin o transferencia).
-    ///   - btnCobrarQR -> Mercado Pago: el paciente escanea el QR y el pago se registra solo.
-    /// El formulario solo habla con la Capa de Negocio (clsPago_N y clsPaciente_N).
-    /// </summary>
+
     public partial class frmPagos : Form
     {
         private clsPago_N negocioPago = new clsPago_N();
         private clsPaciente_N negocioPaciente = new clsPaciente_N();
 
-        private clsPaciente pacienteActual = null;                       // paciente elegido
-        private List<clsPaciente> pacientesEncontrados = new List<clsPaciente>();   // resultados de la búsqueda
-        private int idPacienteInicial = 0;                               // si se abre desde "Cobrar" del panel
-
-        // Posición original de los controles que suben cuando el método no pide N.° de operación.
+        private clsPaciente pacienteActual = null;                   
+        private List<clsPaciente> pacientesEncontrados = new List<clsPaciente>();  
+        private int idPacienteInicial = 0;                              
         private Dictionary<Control, int> posicionOriginal = new Dictionary<Control, int>();
 
         public frmPagos()
@@ -37,13 +30,10 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        /// <summary>Abre Pagos con el paciente ya elegido (botón "Cobrar" del panel principal).</summary>
         public frmPagos(int idPaciente) : this()
         {
             idPacienteInicial = idPaciente;
         }
-
-        // ============================================================ Al abrir
 
         private void frmPagos_Load(object sender, EventArgs e)
         {
@@ -74,7 +64,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             cboMetodo.Items.Clear();
             foreach (clsMetodoPago metodo in negocioPago.mtdListarMetodosManuales())
             {
-                cboMetodo.Items.Add(metodo);   // el combo muestra metodo.ToString() = el nombre
+                cboMetodo.Items.Add(metodo);  
             }
             if (cboMetodo.Items.Count > 0)
             {
@@ -82,7 +72,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        // ============================================================ Buscar paciente
 
         private void btnBuscarPaciente_Click(object sender, EventArgs e)
         {
@@ -93,7 +82,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         {
             if (e.KeyCode == Keys.Enter)
             {
-                e.SuppressKeyPress = true;   // evita el sonido de Windows
+                e.SuppressKeyPress = true;  
                 BuscarPaciente();
             }
         }
@@ -127,7 +116,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             else
             {
-                // Varios resultados: se muestran en la lista para que elija uno.
                 lstPacientes.Items.Clear();
                 foreach (clsPaciente p in pacientesEncontrados)
                 {
@@ -161,9 +149,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             CargarCargos();
         }
 
-        // ============================================================ Tablas
-
-        /// <summary>Llena la tabla de saldos con los cargos pendientes del paciente.</summary>
         private void CargarCargos()
         {
             dgvCargos.Rows.Clear();
@@ -184,7 +169,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
                     int fila = dgvCargos.Rows.Add(false, cargo.tratamiento, cargo.piezaDental, fecha,
                                                   Tema.Dinero(cargo.total), Tema.Dinero(cargo.aCuenta), Tema.Dinero(cargo.saldo));
-                    dgvCargos.Rows[fila].Tag = cargo;   // la fila guarda su cargo para usarlo al cobrar
+                    dgvCargos.Rows[fila].Tag = cargo;   
                 }
             }
             catch (Exception ex)
@@ -230,7 +215,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             lblTotalDia.Text = "Total del día: " + Tema.Dinero(totalDia);
         }
 
-        /// <summary>Los cargos marcados con el check, en el orden de la tabla.</summary>
+
         private List<clsCargoPendiente> CargosSeleccionados()
         {
             List<clsCargoPendiente> lista = new List<clsCargoPendiente>();
@@ -255,13 +240,12 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return total;
         }
 
-        // ============================================================ Actualizar pantalla
 
         private void cboMetodo_SelectedIndexChanged(object sender, EventArgs e) { ActualizarFormulario(); }
         private void rbPagoTotal_CheckedChanged(object sender, EventArgs e) { ActualizarFormulario(); }
         private void txtMonto_TextChanged(object sender, EventArgs e) { ActualizarFormulario(); }
 
-        // El check de la tabla se aplica apenas se marca (sin esperar a salir de la celda).
+
         private void dgvCargos_CurrentCellDirtyStateChanged(object sender, EventArgs e)
         {
             if (dgvCargos.IsCurrentCellDirty)
@@ -278,7 +262,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        /// <summary>Muestra u oculta el N.° de operación y recalcula los montos de los botones.</summary>
         private void ActualizarFormulario()
         {
             clsMetodoPago metodo = cboMetodo.SelectedItem as clsMetodoPago;
@@ -294,7 +277,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 txtOperacion.PlaceholderText = "N.° de operación para verificar";
             }
 
-            // Si no se pide N.° de operación, los controles de abajo suben 64 píxeles.
             foreach (KeyValuePair<Control, int> par in posicionOriginal)
             {
                 if (pideOperacion)
@@ -333,7 +315,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 btnCobrar.Text = "Cobrar " + Tema.Dinero(seleccionado);
             }
 
-            // El QR solo se activa si hay token de Mercado Pago y cargos marcados.
+
             btnCobrarQR.Enabled = clsPago_N.PasarelaDisponible && seleccionado > 0;
         }
 
@@ -354,7 +336,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             ActualizarFormulario();
         }
 
-        /// <summary>Después de cobrar: limpia, recarga saldos y pagos del día.</summary>
         private void DespuesDeCobrar()
         {
             LimpiarCobro();
@@ -369,7 +350,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        // ============================================================ Cobro a mano
 
         private void btnCobrar_Click(object sender, EventArgs e)
         {
@@ -405,15 +385,14 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
             if (!guardado)
             {
-                Aviso(mensaje);   // la Capa de Negocio explica qué falta
+                Aviso(mensaje);  
                 return;
             }
 
-            Tema.Aviso(this, mensaje);   // "Pago registrado con recibo R-000123"
+            Tema.Aviso(this, mensaje);   
             DespuesDeCobrar();
         }
 
-        // ============================================================ Cobro con QR (Mercado Pago)
 
         private async void btnCobrarQR_Click(object sender, EventArgs e)
         {
@@ -424,7 +403,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
-            // Pago total: todo el saldo marcado. A cuenta: lo escrito en "Monto".
+
             decimal seleccionado = TotalSeleccionado();
             decimal monto = seleccionado;
             if (rbACuenta.Checked)
@@ -432,7 +411,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 monto = Math.Min(Tema.Numero(txtMonto.Text), seleccionado);
             }
 
-            // Paso 1: pedir el link de pago a Mercado Pago (todavía no se guarda nada en la BD).
             clsCobroQR cobro;
             btnCobrarQR.Enabled = false;
             Cursor = Cursors.WaitCursor;
@@ -443,7 +421,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             catch (ArgumentException ex)
             {
-                Aviso(ex.Message);   // validación de la Capa de Negocio
+                Aviso(ex.Message);
                 return;
             }
             catch (Exception ex)
@@ -457,9 +435,8 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 ActualizarFormulario();
             }
 
-            // Paso 2: la ventana del QR espera el pago y lo registra cuando se aprueba.
             frmCobroQR ventana = new frmCobroQR(cobro, negocioPago);
-            ventana.ShowDialog(TopLevelControl);   // TopLevelControl = el formulario principal
+            ventana.ShowDialog(TopLevelControl);   
             if (ventana.NumeroRecibo != "")
             {
                 Tema.Aviso(this, "Pago con QR registrado: recibo " + ventana.NumeroRecibo);
@@ -468,8 +445,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
             DespuesDeCobrar();
         }
-
-        // ============================================================ Mensajes
 
         private void Aviso(string mensaje)
         {

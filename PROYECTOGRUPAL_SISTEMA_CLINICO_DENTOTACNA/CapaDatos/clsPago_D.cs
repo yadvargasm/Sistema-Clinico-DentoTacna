@@ -5,7 +5,6 @@ using CapaEntidad;
 
 namespace CapaDatos
 {
-    /// <summary>Acceso a dbo.Pago y dbo.PagoDetalle. Solo ejecuta procedimientos almacenados; las reglas van en CapaNegocio.</summary>
     public class clsPago_D
     {
         private readonly clsConexion conexion = new clsConexion();
@@ -29,12 +28,6 @@ namespace CapaDatos
             return Consultar(cmd);
         }
 
-        /// <summary>
-        /// Guarda el pago en UNA transacción (todo o nada):
-        ///   1. USP_RegistrarPago        -> el recibo (cabecera); devuelve el Id del pago.
-        ///   2. USP_RegistrarPagoDetalle -> una vez por cada cargo de p.Detalle.
-        /// Si algo falla, se hace Rollback y no queda un pago a medias.
-        /// </summary>
         public int mtdRegistrarPago(clsPago p)
         {
             SqlConnection cn = conexion.mtdAbrirConexion();
@@ -65,8 +58,6 @@ namespace CapaDatos
                 int idPago = Convert.ToInt32(paramIdPago.Value);
                 bool yaExistia = Convert.ToBoolean(paramYaExistia.Value);
 
-                // ---- 2. Detalle: una llamada por cada cargo ----
-                // (si el pago con QR ya estaba registrado, su detalle también: no se repite)
                 if (!yaExistia)
                 {
                     foreach (clsPagoDetalle d in p.Detalle)
@@ -80,20 +71,20 @@ namespace CapaDatos
                     }
                 }
 
-                transaccion.Commit();   // todo salió bien: se guarda
+                transaccion.Commit();   
                 return idPago;
             }
             catch
             {
                 try
                 {
-                    transaccion.Rollback();   // algo falló: se deshace todo
+                    transaccion.Rollback(); 
                 }
                 catch (InvalidOperationException)
                 {
-                    // SQL Server ya la había deshecho; no hay nada más que hacer.
+                   
                 }
-                throw;   // el error sigue hacia la Capa de Negocio (ahí se muestra el mensaje)
+                throw; 
             }
             finally
             {
