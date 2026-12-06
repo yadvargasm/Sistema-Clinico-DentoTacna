@@ -9,13 +9,7 @@ using QRCoder;   // Librería que dibuja el código QR (paquete NuGet "QRCoder")
 
 namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
-    /// <summary>
-    /// Ventana del cobro con QR.
-    /// 1. Al abrir, convierte el link de Mercado Pago en una imagen QR.
-    /// 2. Cada 3 segundos (timerConsulta) pregunta si el paciente ya pagó.
-    /// 3. Cuando el pago está aprobado, la Capa de Negocio lo guarda en la BD
-    ///    y aquí se muestra "¡Pago recibido!".
-    /// </summary>
+
     public partial class frmCobroQR : Form
     {
         private clsCobroQR cobro;          // el cobro que se pidió a Mercado Pago
@@ -23,7 +17,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
         private bool consultando = false;  // true mientras se espera la respuesta de Mercado Pago
         private bool terminado = false;    // true cuando ya no hay que seguir preguntando
 
-        /// <summary>N.° de recibo si el pago se registró; queda vacío si se canceló.</summary>
         public string NumeroRecibo = "";
 
         public frmCobroQR(clsCobroQR cobro, clsPago_N negocioPago)
@@ -32,8 +25,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             this.cobro = cobro;
             this.negocioPago = negocioPago;
         }
-
-        // ------------------------------------------------------------ Al abrir
 
         private void frmCobroQR_Load(object sender, EventArgs e)
         {
@@ -46,20 +37,18 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
             picQR.Image = CrearImagenQR(cobro.link);
 
-            timerConsulta.Start();   // pregunta cada 3 segundos
-            timerReloj.Start();      // actualiza el contador cada segundo
+            timerConsulta.Start();   
+            timerReloj.Start();     
         }
 
-        /// <summary>Convierte un texto (el link de pago) en una imagen QR.</summary>
         private Bitmap CrearImagenQR(string texto)
         {
             QRCodeGenerator generador = new QRCodeGenerator();
             QRCodeData datos = generador.CreateQrCode(texto, QRCodeGenerator.ECCLevel.Q);
             QRCode codigoQR = new QRCode(datos);
-            return codigoQR.GetGraphic(10);   // 10 = tamaño de cada cuadrito en píxeles
+            return codigoQR.GetGraphic(10);  
         }
 
-        // ------------------------------------------------------------ Timers
 
         private async void timerConsulta_Tick(object sender, EventArgs e)
         {
@@ -76,7 +65,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
-            // Se acabó el tiempo: se pregunta una última vez por si pagaron en el último segundo.
             lblTiempo.Text = "El QR venció";
             await UltimaConsulta();
             if (NumeroRecibo == "")
@@ -85,9 +73,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        // ------------------------------------------------------------ Consultar a Mercado Pago
-
-        /// <summary>Pregunta a la Capa de Negocio cómo va el pago y muestra el resultado.</summary>
         private async Task ConsultarPago()
         {
             if (consultando || terminado)
@@ -110,7 +95,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 }
                 else if (estado.estado == clsEstadoCobro.Rechazado)
                 {
-                    MostrarError(estado.mensaje, false);   // puede intentar otra vez con el mismo QR
+                    MostrarError(estado.mensaje, false);   
                 }
                 else
                 {
@@ -119,26 +104,24 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             catch (Exception ex)
             {
-                // Sin internet o Mercado Pago lento: se vuelve a intentar en la próxima vuelta.
                 MostrarEspera("Sin respuesta de Mercado Pago, reintentando… (" + ex.Message + ")");
             }
 
             consultando = false;
         }
 
-        /// <summary>Detiene los timers y pregunta una última vez (al vencer o al cerrar).</summary>
+
         private async Task UltimaConsulta()
         {
             timerConsulta.Stop();
             timerReloj.Stop();
             while (consultando)
             {
-                await Task.Delay(200);   // espera a que termine la consulta que estaba en curso
+                await Task.Delay(200);  
             }
             await ConsultarPago();
         }
 
-        // ------------------------------------------------------------ Mostrar estados
 
         private void MostrarEspera(string texto)
         {
@@ -183,7 +166,6 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             System.Media.SystemSounds.Asterisk.Play();
         }
 
-        /// <summary>Dibuja un ✔ verde del tamaño del QR.</summary>
         private Bitmap CrearImagenCheck()
         {
             Bitmap imagen = new Bitmap(280, 280);
@@ -197,16 +179,14 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return imagen;
         }
 
-        // ------------------------------------------------------------ Botones y enlaces
 
         private void btnCancelar_Click(object sender, EventArgs e)
         {
-            Close();   // el evento FormClosing decide si se puede cerrar
+            Close(); 
         }
 
         private void lnkAbrirLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            // Abre el link en el navegador (sirve para probar en la misma PC).
             Process.Start(cobro.link);
         }
 
@@ -216,15 +196,11 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             Tema.Aviso(this, "Link copiado");
         }
 
-        /// <summary>
-        /// Si se cierra mientras se espera el pago, se pregunta una última vez a Mercado Pago,
-        /// así no se pierde un pago que se aprobó justo en ese momento.
-        /// </summary>
         private async void frmCobroQR_FormClosing(object sender, FormClosingEventArgs e)
         {
             if (terminado)
             {
-                return;   // ya terminó (pagado, vencido o error): se cierra normal
+                return;  
             }
 
             DialogResult respuesta = MessageBox.Show(
@@ -232,7 +208,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 "Si el paciente ya pagó, se revisará una última vez antes de cerrar.",
                 "DentoTacna", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 
-            e.Cancel = true;   // por ahora no se cierra
+            e.Cancel = true;  
             if (respuesta == DialogResult.No)
             {
                 return;
@@ -244,11 +220,11 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
             if (NumeroRecibo == "")
             {
-                Close();   // no pagó: ahora sí se cierra (terminado = true)
+                Close();  
             }
             else
             {
-                btnCancelar.Enabled = true;   // sí pagó: se queda abierta mostrando el ✔
+                btnCancelar.Enabled = true;  
             }
         }
     }

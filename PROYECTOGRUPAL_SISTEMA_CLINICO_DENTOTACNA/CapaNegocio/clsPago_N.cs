@@ -9,22 +9,15 @@ using CapaEntidad;
 
 namespace CapaNegocio
 {
-    /// <summary>
-    /// Reglas de negocio de los pagos. El formulario solo habla con esta clase.
-    ///   - Cobro a mano (efectivo, Yape con N.° de operación...): mtdRegistrarPago.
-    ///   - Cobro con QR de Mercado Pago: mtdIniciarCobroQR + mtdVerificarCobroQR.
-    /// </summary>
+
     public class clsPago_N
     {
-        /// <summary>Tiempo que el QR sirve para pagar.</summary>
         public const int MinutosQR = 15;
 
         private readonly clsPago_D objPago = new clsPago_D();
         private readonly clsMercadoPago mercadoPago = new clsMercadoPago();
 
-        // ===================== Consultas =====================
 
-        /// <summary>Métodos para el cobro a mano (sin "Mercado Pago": ese solo lo usa el botón del QR).</summary>
         public List<clsMetodoPago> mtdListarMetodosManuales()
         {
             List<clsMetodoPago> lista = new List<clsMetodoPago>();
@@ -84,14 +77,6 @@ namespace CapaNegocio
             return lista;
         }
 
-        // ===================== Cobro a mano =====================
-
-        /// <summary>
-        /// Valida y guarda un pago hecho en la clínica.
-        /// <paramref name="p"/> trae paciente, método, N.° de operación y monto recibido; aquí se calculan
-        /// total, tipo y detalle repartiendo el monto entre los cargos elegidos (en el orden de la tabla).
-        /// Devuelve false con el motivo en <paramref name="mensaje"/>; si sale bien, el mensaje trae el N.° de recibo.
-        /// </summary>
         public bool mtdRegistrarPago(clsPago p, List<clsCargoPendiente> cargos, bool pagoTotal, out string mensaje)
         {
             decimal seleccionado = SumarSaldos(cargos);
@@ -132,7 +117,7 @@ namespace CapaNegocio
                     mensaje = "El monto cubre todo el saldo elegido: use \"Pago total\".";
                     return false;
                 }
-                p.total = p.montoRecibido;   // a cuenta: no hay vuelto
+                p.total = p.montoRecibido;   
                 p.tipoPago = "C";
             }
 
@@ -144,14 +129,9 @@ namespace CapaNegocio
             return Guardar(p, out mensaje);
         }
 
-        // ===================== Cobro con QR (Mercado Pago) =====================
 
         public static bool PasarelaDisponible { get { return clsMercadoPago.HayToken; } }
 
-        /// <summary>
-        /// Paso 1 del QR: valida, pide el link a Mercado Pago y devuelve el cobro (todavía NO se guarda en la BD).
-        /// <paramref name="monto"/>: lo que se cobrará. Si es menor que el saldo elegido, el pago queda "a cuenta".
-        /// </summary>
         public async Task<clsCobroQR> mtdIniciarCobroQR(int idPaciente, string paciente, List<clsCargoPendiente> cargos, decimal monto)
         {
             decimal seleccionado = SumarSaldos(cargos);
@@ -169,7 +149,6 @@ namespace CapaNegocio
                 paciente = paciente,
                 monto = monto,
                 tipoPago = monto == seleccionado ? "T" : "C",
-                // Solo letras, números y guiones (lo exige Mercado Pago). Única gracias a la hora con milisegundos.
                 referencia = "DT-" + idPaciente + "-" + DateTime.Now.ToString("yyyyMMddHHmmssfff"),
                 venceEn = DateTime.Now.AddMinutes(MinutosQR),
                 Detalle = Repartir(cargos, monto),
@@ -187,10 +166,6 @@ namespace CapaNegocio
             return cobro;
         }
 
-        /// <summary>
-        /// Paso 2 del QR (el formulario lo llama cada 3 segundos): pregunta a Mercado Pago cómo va el pago.
-        /// Si ya está aprobado y el monto coincide, lo guarda en dbo.Pago y llena numeroRecibo.
-        /// </summary>
         public async Task<clsEstadoCobro> mtdVerificarCobroQR(clsCobroQR cobro)
         {
             clsEstadoCobro estado = await mercadoPago.ConsultarAsync(cobro.referencia);
@@ -205,7 +180,6 @@ namespace CapaNegocio
                 default: estado.mensaje = "Estado del pago: " + estado.estado; return estado;
             }
 
-            // Aprobado: antes de guardar, comprobar que pagaron lo que se pidió y en soles.
             if (estado.moneda != "PEN" || estado.montoPagado < cobro.monto)
             {
                 estado.estado = "monto_distinto";
@@ -222,7 +196,7 @@ namespace CapaNegocio
                 numeroOperacion = estado.idPagoExterno,
                 total = cobro.monto,
                 montoRecibido = cobro.monto,
-                referenciaPasarela = cobro.referencia,   // si se verifica dos veces, la BD no lo duplica
+                referenciaPasarela = cobro.referencia, 
                 Detalle = cobro.Detalle,
                 idUsuarioRegistro = SesionUsuario.Actual?.IdUsuario,
             };
@@ -234,7 +208,6 @@ namespace CapaNegocio
             }
             else
             {
-                // Mercado Pago ya cobró pero la BD no lo aceptó: hay que avisar para que se revise a mano.
                 estado.estado = "error_bd";
                 estado.mensaje = "El pago se aprobó en Mercado Pago (operación " + estado.idPagoExterno +
                                  ") pero no se pudo guardar: " + mensaje;
@@ -242,9 +215,6 @@ namespace CapaNegocio
             return estado;
         }
 
-        // ===================== Auxiliares =====================
-
-        /// <summary>Reparte el monto entre los cargos, en orden: primero se completa el primero, luego el segundo...</summary>
         private static List<clsPagoDetalle> Repartir(List<clsCargoPendiente> cargos, decimal monto)
         {
             List<clsPagoDetalle> detalle = new List<clsPagoDetalle>();
@@ -275,14 +245,14 @@ namespace CapaNegocio
         {
             try
             {
-                p.idPago = objPago.mtdRegistrarPago(p);   // cabecera + detalle en una transacción
-                p.numeroRecibo = "R-" + p.idPago.ToString("000000");   // igual que la columna calculada
+                p.idPago = objPago.mtdRegistrarPago(p);   
+                p.numeroRecibo = "R-" + p.idPago.ToString("000000");   
                 mensaje = "Pago registrado con recibo " + p.numeroRecibo;
                 return true;
             }
             catch (SqlException ex) when (ex.Number >= 50000)
             {
-                mensaje = ex.Message;   // reglas que la BD vuelve a revisar (saldo ya cobrado, etc.)
+                mensaje = ex.Message;   
                 return false;
             }
         }
