@@ -43,6 +43,7 @@
   <ItemGroup>
     <Compile Include="clsOdontologo.cs" />
     <Compile Include="clsRespuestaAsistente.cs" />
+    <Compile Include="clsRespuestaReniec.cs" />
     <Compile Include="clsTratamiento.cs" />
     <Compile Include="clsCita.cs" />
     <Compile Include="clsPanel.cs" />
