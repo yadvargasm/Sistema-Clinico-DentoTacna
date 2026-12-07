@@ -1,0 +1,4 @@
+# Configuración local con claves reales: NUNCA se sube a GitHub
+local.settings.json
+bin/
+obj/

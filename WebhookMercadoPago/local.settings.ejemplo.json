@@ -1,0 +1,10 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
+    "MERCADOPAGO_ACCESS_TOKEN": "PEGAR_AQUI_EL_ACCESS_TOKEN",
+    "MERCADOPAGO_WEBHOOK_SECRET": "PEGAR_AQUI_LA_CLAVE_SECRETA_DEL_WEBHOOK",
+    "DENTOTACNA_CONEXION": "Server=tcp:SERVIDOR.database.windows.net,1433;Initial Catalog=DentoTacnaDB;User ID=USUARIO;Password=CLAVE;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;"
+  }
+}

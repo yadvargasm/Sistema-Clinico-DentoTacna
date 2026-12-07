@@ -92,6 +92,53 @@ namespace CapaDatos
             }
         }
 
+        public void mtdRegistrarCobroPendiente(clsCobroQR cobro, int? idUsuario)
+        {
+            SqlConnection cn = conexion.mtdAbrirConexion();
+            SqlTransaction transaccion = cn.BeginTransaction();
+            try
+            {
+                SqlCommand cmd = new SqlCommand("USP_RegistrarCobroPendiente", cn, transaccion);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.Add("@Referencia", SqlDbType.VarChar, 64).Value = cobro.referencia;
+                cmd.Parameters.Add("@IdPaciente", SqlDbType.Int).Value = cobro.idPaciente;
+                cmd.Parameters.Add("@Monto", SqlDbType.Decimal).Value = cobro.monto;
+                cmd.Parameters.Add("@TipoPago", SqlDbType.Char, 1).Value = cobro.tipoPago;
+                if (idUsuario.HasValue)
+                    cmd.Parameters.Add("@IdUsuarioRegistro", SqlDbType.Int).Value = idUsuario.Value;
+                else
+                    cmd.Parameters.Add("@IdUsuarioRegistro", SqlDbType.Int).Value = DBNull.Value;
+                cmd.ExecuteNonQuery();
+
+                foreach (clsPagoDetalle d in cobro.Detalle)
+                {
+                    SqlCommand cmdDetalle = new SqlCommand("USP_RegistrarCobroPendienteDetalle", cn, transaccion);
+                    cmdDetalle.CommandType = CommandType.StoredProcedure;
+                    cmdDetalle.Parameters.Add("@Referencia", SqlDbType.VarChar, 64).Value = cobro.referencia;
+                    cmdDetalle.Parameters.Add("@IdPlanDetalle", SqlDbType.Int).Value = d.idPlanDetalle;
+                    cmdDetalle.Parameters.Add("@Monto", SqlDbType.Decimal).Value = d.monto;
+                    cmdDetalle.ExecuteNonQuery();
+                }
+
+                transaccion.Commit();
+            }
+            catch
+            {
+                try
+                {
+                    transaccion.Rollback();
+                }
+                catch (InvalidOperationException)
+                {
+                }
+                throw;
+            }
+            finally
+            {
+                conexion.mtdCerrarConexion();
+            }
+        }
+
         private static object Nulo(string texto)
         {
             return string.IsNullOrWhiteSpace(texto) ? (object)DBNull.Value : texto.Trim();

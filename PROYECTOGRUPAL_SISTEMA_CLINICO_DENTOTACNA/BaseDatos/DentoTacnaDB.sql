@@ -1,57 +1,25 @@
-/* =====================================================================
-   DentoTacna Smart — Base de datos
-   Motor: SQL Server / Azure SQL Database
-   Versión del modelo: 3 (prototipo DentoTacna v0.1 + login real con roles)
+﻿SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 
-   CÓMO USARLO
-   - En Azure SQL: cree la base de datos desde el portal (ej. DentoTacnaDB),
-     conéctese a ELLA y ejecute este script completo.
-   - En SQL Server local: cree la base y selecciónela antes de ejecutar:
-         CREATE DATABASE DentoTacnaDB;
-         GO
-         USE DentoTacnaDB;
-         GO
-   (No se usa USE aquí porque Azure SQL no permite cambiar de base con USE.)
-   - Con sqlcmd agregue -I (QUOTED_IDENTIFIER, necesario por las columnas
-     calculadas) y -f 65001 (para que las tildes se guarden bien).
-   - El script crea las tablas desde cero: ejecútelo en una base VACÍA.
-     Si ya tenía una DentoTacnaDB de una versión anterior, bórrela y créela
-     de nuevo antes de ejecutarlo (sus datos de prueba se pierden).
-   - Al terminar puede ingresar eligiendo el rol y con su cuenta de prueba
-     (solo desarrollo): Administrador Jesus / jesus123, Recepcionista
-     Yadhira / yadhira123, Odontólogo Gustavo / gustavo123.
+USE master;
+GO
 
-   ORGANIZACIÓN
-   1.  Catálogos      -> listas fijas (roles, estados, métodos de pago...).
-                         Para añadir una opción nueva basta un INSERT.
-   2.  Seguridad      -> usuarios del sistema (clave con PBKDF2-HMAC-SHA256).
-   3.  Mantenimiento  -> odontólogos y tratamientos.
-   4.  Pacientes      -> datos personales, anamnesis, odontograma e imágenes.
-   5.  Citas          -> agenda y recordatorios.
-   6.  Historia clínica (evolución / atenciones).
-   7.  Plan de tratamiento y consentimiento informado.
-   8.  Pagos          -> recibos y a qué fila del plan se aplican.
-   9.  Asistente IA   -> registro de consultas.
-   10. Vistas         -> consultas listas para el panel, pagos y el asistente IA.
-   11. Procedimientos -> USP_ (Odontólogo, Tratamiento, Citas, Pacientes, Atenciones,
-                         Panel, Seguridad) y USP_IA_ (Asistente IA).
-   12. Datos iniciales -> catálogos, tratamientos y cuentas iniciales.
+IF DB_ID(N'DentoTacnaDB') IS NOT NULL
+BEGIN
+    ALTER DATABASE [DentoTacnaDB] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE [DentoTacnaDB];
+END
+GO
 
-   CONVENCIONES (para seguir añadiendo tablas)
-   - Tablas en singular y PascalCase. Llave primaria: Id + NombreTabla.
-   - Catálogos con Id TINYINT sin IDENTITY (los Id no cambian entre equipos,
-     por eso algunas restricciones usan el Id directamente, ej. Efectivo = 1).
-   - Columnas de auditoría: FechaRegistro, IdUsuarioRegistro.
-   - Borrado lógico con la columna Activo (no se eliminan registros con historia).
-   - Restricciones con nombre: PK_, FK_, UQ_, CK_, DF_, IX_.
-   ===================================================================== */
+CREATE DATABASE [DentoTacnaDB];
+GO
+
+USE [DentoTacnaDB];
+GO
 
 SET NOCOUNT ON;
 GO
-
-/* =====================================================================
-   1. CATÁLOGOS
-   ===================================================================== */
 
 CREATE TABLE dbo.Rol (
     IdRol           TINYINT       NOT NULL CONSTRAINT PK_Rol PRIMARY KEY,
@@ -72,7 +40,7 @@ CREATE TABLE dbo.EstadoCita (
     IdEstadoCita    TINYINT       NOT NULL CONSTRAINT PK_EstadoCita PRIMARY KEY,
     Nombre          NVARCHAR(30)  NOT NULL CONSTRAINT UQ_EstadoCita_Nombre UNIQUE,
     Orden           TINYINT       NOT NULL,
-    OcupaHorario    BIT           NOT NULL CONSTRAINT DF_EstadoCita_OcupaHorario DEFAULT (1) -- 0 = la cita libera el horario (ej. Cancelada)
+    OcupaHorario    BIT           NOT NULL CONSTRAINT DF_EstadoCita_OcupaHorario DEFAULT (1)
 );
 GO
 
@@ -86,12 +54,11 @@ GO
 CREATE TABLE dbo.MetodoPago (
     IdMetodoPago      TINYINT      NOT NULL CONSTRAINT PK_MetodoPago PRIMARY KEY,
     Nombre            NVARCHAR(40) NOT NULL CONSTRAINT UQ_MetodoPago_Nombre UNIQUE,
-    RequiereOperacion BIT          NOT NULL CONSTRAINT DF_MetodoPago_RequiereOperacion DEFAULT (1), -- pide N.° de operación / voucher
+    RequiereOperacion BIT          NOT NULL CONSTRAINT DF_MetodoPago_RequiereOperacion DEFAULT (1),
     Activo            BIT          NOT NULL CONSTRAINT DF_MetodoPago_Activo DEFAULT (1)
 );
 GO
 
--- DNI, RUT (Chile), Carnet de extranjería, Pasaporte.
 CREATE TABLE dbo.TipoDocumento (
     IdTipoDocumento TINYINT       NOT NULL CONSTRAINT PK_TipoDocumento PRIMARY KEY,
     Codigo          VARCHAR(5)    NOT NULL CONSTRAINT UQ_TipoDocumento_Codigo UNIQUE,
@@ -101,7 +68,6 @@ CREATE TABLE dbo.TipoDocumento (
 );
 GO
 
--- Programa del paciente: General, Ortodoncia, Implantes.
 CREATE TABLE dbo.Programa (
     IdPrograma      TINYINT       NOT NULL CONSTRAINT PK_Programa PRIMARY KEY,
     Nombre          NVARCHAR(40)  NOT NULL CONSTRAINT UQ_Programa_Nombre UNIQUE,
@@ -109,20 +75,17 @@ CREATE TABLE dbo.Programa (
 );
 GO
 
--- Preguntas SÍ/NO de la anamnesis. TextoAlerta es lo que se muestra en la
--- ficha y en el panel cuando la respuesta es SÍ.
 CREATE TABLE dbo.PreguntaAnamnesis (
     IdPregunta      TINYINT       NOT NULL CONSTRAINT PK_PreguntaAnamnesis PRIMARY KEY,
     Orden           TINYINT       NOT NULL,
     Pregunta        NVARCHAR(100) NOT NULL CONSTRAINT UQ_PreguntaAnamnesis_Pregunta UNIQUE,
     TextoAlerta     NVARCHAR(60)  NOT NULL,
     RequiereDetalle BIT           NOT NULL CONSTRAINT DF_PreguntaAnamnesis_RequiereDetalle DEFAULT (0),
-    TextoAyuda      NVARCHAR(60)  NULL,   -- placeholder del detalle, ej. "¿A qué medicamento?"
+    TextoAyuda      NVARCHAR(60)  NULL,
     Activo          BIT           NOT NULL CONSTRAINT DF_PreguntaAnamnesis_Activo DEFAULT (1)
 );
 GO
 
--- Estados de una pieza en el odontograma.
 CREATE TABLE dbo.EstadoPieza (
     IdEstadoPieza   TINYINT       NOT NULL CONSTRAINT PK_EstadoPieza PRIMARY KEY,
     Codigo          VARCHAR(20)   NOT NULL CONSTRAINT UQ_EstadoPieza_Codigo UNIQUE,
@@ -131,38 +94,28 @@ CREATE TABLE dbo.EstadoPieza (
 );
 GO
 
--- Radiografía, Foto, Documento.
 CREATE TABLE dbo.TipoArchivo (
     IdTipoArchivo   TINYINT       NOT NULL CONSTRAINT PK_TipoArchivo PRIMARY KEY,
     Nombre          NVARCHAR(40)  NOT NULL CONSTRAINT UQ_TipoArchivo_Nombre UNIQUE
 );
 GO
 
-/* =====================================================================
-   2. SEGURIDAD
-   ===================================================================== */
-
 CREATE TABLE dbo.Usuario (
     IdUsuario       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Usuario PRIMARY KEY,
     IdRol           TINYINT       NOT NULL CONSTRAINT FK_Usuario_Rol REFERENCES dbo.Rol (IdRol),
     NombreUsuario   NVARCHAR(50)  NOT NULL CONSTRAINT UQ_Usuario_NombreUsuario UNIQUE,
     NombreCompleto  NVARCHAR(120) NOT NULL,
-    -- Clave guardada como PBKDF2-HMAC-SHA256 (32 bytes) con sal individual. Nunca en texto plano.
-    -- La calcula CapaNegocio.clsAcceso_N; ver la sección 11 (Seguridad).
+
     ClaveHash       VARBINARY(32) NOT NULL,
     Sal             VARBINARY(16) NOT NULL,
-    IteracionesClave INT          NULL,   -- NULL = clave antigua o pendiente: no puede ingresar
+    IteracionesClave INT          NULL,
     CONSTRAINT CK_Usuario_IteracionesClave CHECK (IteracionesClave BETWEEN 600000 AND 2000000),
-    IdOdontologo    INT           NULL,   -- "Odontólogo vinculado" (FK más abajo)
+    IdOdontologo    INT           NULL,
     Activo          BIT           NOT NULL CONSTRAINT DF_Usuario_Activo DEFAULT (1),
-    UltimoAcceso    DATETIME2(0)  NULL,   -- "Último ingreso"
-    FechaRegistro   DATETIME2(0)  NOT NULL CONSTRAINT DF_Usuario_FechaRegistro DEFAULT (SYSDATETIME())
+    UltimoAcceso    DATETIME2(0)  NULL,
+    FechaRegistro   DATETIME2(0)  NOT NULL CONSTRAINT DF_Usuario_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))
 );
 GO
-
-/* =====================================================================
-   3. MANTENIMIENTO
-   ===================================================================== */
 
 CREATE TABLE dbo.Odontologo (
     IdOdontologo    INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Odontologo PRIMARY KEY,
@@ -174,7 +127,7 @@ CREATE TABLE dbo.Odontologo (
     Correo          NVARCHAR(100) NULL,
     IdEspecialidad  TINYINT       NOT NULL CONSTRAINT FK_Odontologo_Especialidad REFERENCES dbo.Especialidad (IdEspecialidad),
     Activo          BIT           NOT NULL CONSTRAINT DF_Odontologo_Activo DEFAULT (1),
-    FechaRegistro   DATETIME2(0)  NOT NULL CONSTRAINT DF_Odontologo_FechaRegistro DEFAULT (SYSDATETIME())
+    FechaRegistro   DATETIME2(0)  NOT NULL CONSTRAINT DF_Odontologo_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))
 );
 GO
 
@@ -191,45 +144,39 @@ CREATE TABLE dbo.Tratamiento (
     DuracionMin     SMALLINT      NOT NULL CONSTRAINT DF_Tratamiento_DuracionMin DEFAULT (30)
                                            CONSTRAINT CK_Tratamiento_DuracionMin CHECK (DuracionMin > 0),
     Activo          BIT           NOT NULL CONSTRAINT DF_Tratamiento_Activo DEFAULT (1),
-    FechaRegistro   DATETIME2(0)  NOT NULL CONSTRAINT DF_Tratamiento_FechaRegistro DEFAULT (SYSDATETIME())
+    FechaRegistro   DATETIME2(0)  NOT NULL CONSTRAINT DF_Tratamiento_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))
 );
 GO
 
-/* =====================================================================
-   4. PACIENTES
-   ===================================================================== */
-
--- Pestaña "Datos personales".
--- El N.° de historia es correlativo y NO cambia aunque el paciente cambie de programa.
 CREATE TABLE dbo.Paciente (
     IdPaciente              INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Paciente PRIMARY KEY,
     NumeroHistoria          AS ('HC-' + RIGHT('00000' + CONVERT(VARCHAR(10), IdPaciente), 5)) PERSISTED,
     IdTipoDocumento         TINYINT       NOT NULL CONSTRAINT FK_Paciente_TipoDocumento REFERENCES dbo.TipoDocumento (IdTipoDocumento)
                                                    CONSTRAINT DF_Paciente_IdTipoDocumento DEFAULT (1),
     NumeroDocumento         VARCHAR(12)   NOT NULL,
-    FechaVerificacionReniec DATE          NULL,   -- "Datos verificados con RENIEC el ..."
+    FechaVerificacionReniec DATE          NULL,
     Nombres                 NVARCHAR(60)  NOT NULL,
     Apellidos               NVARCHAR(60)  NOT NULL,
-    FechaNacimiento         DATE          NULL,   -- la edad se calcula, no se guarda
+    FechaNacimiento         DATE          NULL,
     Sexo                    CHAR(1)       NULL CONSTRAINT CK_Paciente_Sexo CHECK (Sexo IN ('F', 'M')),
-    Telefono                VARCHAR(20)   NOT NULL,   -- admite +56 9 8123 4567
-    Correo                  NVARCHAR(100) NULL,       -- "Dirección electrónica"
-    Direccion               NVARCHAR(200) NULL,       -- "Domicilio"
+    Telefono                VARCHAR(20)   NOT NULL,
+    Correo                  NVARCHAR(100) NULL,
+    Direccion               NVARCHAR(200) NULL,
     MotivoConsulta          NVARCHAR(300) NULL,
     IdPrograma              TINYINT       NOT NULL CONSTRAINT FK_Paciente_Programa REFERENCES dbo.Programa (IdPrograma)
                                                    CONSTRAINT DF_Paciente_IdPrograma DEFAULT (1),
-    -- Responsable legal (solo para menores de edad).
+
     NombreResponsable       NVARCHAR(120) NULL,
     DNIResponsable          CHAR(8)       NULL CONSTRAINT CK_Paciente_DNIResponsable CHECK (DNIResponsable NOT LIKE '%[^0-9]%'),
-    -- Anamnesis: pregunta 13 "Otros" (texto libre) y última actualización.
+
     AnamnesisOtros          NVARCHAR(500) NULL,
     FechaAnamnesis          DATETIME2(0)  NULL,
     IdOdontologoAnamnesis   INT           NULL CONSTRAINT FK_Paciente_OdontologoAnamnesis REFERENCES dbo.Odontologo (IdOdontologo),
     Activo                  BIT           NOT NULL CONSTRAINT DF_Paciente_Activo DEFAULT (1),
-    FechaRegistro           DATETIME2(0)  NOT NULL CONSTRAINT DF_Paciente_FechaRegistro DEFAULT (SYSDATETIME()),
+    FechaRegistro           DATETIME2(0)  NOT NULL CONSTRAINT DF_Paciente_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
     IdUsuarioRegistro       INT           NULL CONSTRAINT FK_Paciente_Usuario REFERENCES dbo.Usuario (IdUsuario),
     CONSTRAINT UQ_Paciente_Documento UNIQUE (IdTipoDocumento, NumeroDocumento),
-    -- El DNI peruano (Id 1) son exactamente 8 dígitos.
+
     CONSTRAINT CK_Paciente_DNI CHECK (IdTipoDocumento <> 1
                                       OR (LEN(NumeroDocumento) = 8 AND NumeroDocumento NOT LIKE '%[^0-9]%'))
 );
@@ -238,32 +185,28 @@ GO
 CREATE INDEX IX_Paciente_Apellidos ON dbo.Paciente (Apellidos, Nombres);
 GO
 
--- Pestaña "Anamnesis": una fila por pregunta respondida (SÍ o NO).
 CREATE TABLE dbo.PacienteAnamnesis (
     IdPaciente      INT           NOT NULL CONSTRAINT FK_PacienteAnamnesis_Paciente REFERENCES dbo.Paciente (IdPaciente),
     IdPregunta      TINYINT       NOT NULL CONSTRAINT FK_PacienteAnamnesis_Pregunta REFERENCES dbo.PreguntaAnamnesis (IdPregunta),
-    Respuesta       BIT           NOT NULL,   -- 1 = SÍ, 0 = NO
-    Detalle         NVARCHAR(200) NULL,       -- ej. "Penicilina"
+    Respuesta       BIT           NOT NULL,
+    Detalle         NVARCHAR(200) NULL,
     CONSTRAINT PK_PacienteAnamnesis PRIMARY KEY (IdPaciente, IdPregunta)
 );
 GO
 
--- Pestaña "Odontograma": uno inicial (I) y uno final (F) por paciente.
 CREATE TABLE dbo.Odontograma (
     IdOdontograma       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Odontograma PRIMARY KEY,
     IdPaciente          INT           NOT NULL CONSTRAINT FK_Odontograma_Paciente REFERENCES dbo.Paciente (IdPaciente),
     Tipo                CHAR(1)       NOT NULL CONSTRAINT CK_Odontograma_Tipo CHECK (Tipo IN ('I', 'F')),
-    Fecha               DATE          NOT NULL CONSTRAINT DF_Odontograma_Fecha DEFAULT (CONVERT(DATE, SYSDATETIME())),
+    Fecha               DATE          NOT NULL CONSTRAINT DF_Odontograma_Fecha DEFAULT (CONVERT(DATE, CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))),
     IdOdontologo        INT           NULL CONSTRAINT FK_Odontograma_Odontologo REFERENCES dbo.Odontologo (IdOdontologo),
     Observaciones       NVARCHAR(500) NULL,
-    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_Odontograma_FechaRegistro DEFAULT (SYSDATETIME()),
+    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_Odontograma_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
     IdUsuarioRegistro   INT           NULL CONSTRAINT FK_Odontograma_Usuario REFERENCES dbo.Usuario (IdUsuario),
     CONSTRAINT UQ_Odontograma_PacienteTipo UNIQUE (IdPaciente, Tipo)
 );
 GO
 
--- Estado de cada pieza (notación FDI). Las piezas que no aparecen están sanas.
---   Permanentes: 11-18, 21-28, 31-38, 41-48.  Temporales: 51-55, 61-65, 71-75, 81-85.
 CREATE TABLE dbo.OdontogramaPieza (
     IdOdontograma   INT           NOT NULL CONSTRAINT FK_OdontogramaPieza_Odontograma REFERENCES dbo.Odontograma (IdOdontograma),
     Pieza           TINYINT       NOT NULL,
@@ -275,49 +218,43 @@ CREATE TABLE dbo.OdontogramaPieza (
 );
 GO
 
--- Pestaña "Imágenes": radiografías, fotos y documentos guardados en la misma base
--- (así funciona igual en cualquier PC y en Azure, sin carpetas compartidas).
 CREATE TABLE dbo.PacienteArchivo (
     IdArchivo           INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PacienteArchivo PRIMARY KEY,
     IdPaciente          INT           NOT NULL CONSTRAINT FK_PacienteArchivo_Paciente REFERENCES dbo.Paciente (IdPaciente),
     IdTipoArchivo       TINYINT       NOT NULL CONSTRAINT FK_PacienteArchivo_TipoArchivo REFERENCES dbo.TipoArchivo (IdTipoArchivo),
-    Descripcion         NVARCHAR(150) NOT NULL,   -- ej. "Periapical pieza 14"
-    Fecha               DATE          NOT NULL CONSTRAINT DF_PacienteArchivo_Fecha DEFAULT (CONVERT(DATE, SYSDATETIME())),
+    Descripcion         NVARCHAR(150) NOT NULL,
+    Fecha               DATE          NOT NULL CONSTRAINT DF_PacienteArchivo_Fecha DEFAULT (CONVERT(DATE, CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))),
     NombreArchivo       NVARCHAR(200) NOT NULL,
     TipoContenido       VARCHAR(50)   NOT NULL CONSTRAINT CK_PacienteArchivo_TipoContenido
                                                CHECK (TipoContenido IN ('image/jpeg', 'image/png', 'application/pdf')),
     Contenido           VARBINARY(MAX) NOT NULL,
     Activo              BIT           NOT NULL CONSTRAINT DF_PacienteArchivo_Activo DEFAULT (1),
-    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_PacienteArchivo_FechaRegistro DEFAULT (SYSDATETIME()),
+    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_PacienteArchivo_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
     IdUsuarioRegistro   INT           NULL CONSTRAINT FK_PacienteArchivo_Usuario REFERENCES dbo.Usuario (IdUsuario),
-    CONSTRAINT CK_PacienteArchivo_Tamano CHECK (DATALENGTH(Contenido) <= 10485760)   -- máx. 10 MB
+    CONSTRAINT CK_PacienteArchivo_Tamano CHECK (DATALENGTH(Contenido) <= 10485760)
 );
 GO
 
 CREATE INDEX IX_PacienteArchivo_Paciente ON dbo.PacienteArchivo (IdPaciente, Fecha DESC);
 GO
 
-/* =====================================================================
-   5. CITAS
-   ===================================================================== */
-
 CREATE TABLE dbo.Cita (
     IdCita              INT IDENTITY(10000,1) NOT NULL CONSTRAINT PK_Cita PRIMARY KEY,
     IdPaciente          INT           NOT NULL CONSTRAINT FK_Cita_Paciente REFERENCES dbo.Paciente (IdPaciente),
     IdOdontologo        INT           NOT NULL CONSTRAINT FK_Cita_Odontologo REFERENCES dbo.Odontologo (IdOdontologo),
     IdTratamiento       INT           NOT NULL CONSTRAINT FK_Cita_Tratamiento REFERENCES dbo.Tratamiento (IdTratamiento),
-    PiezaDental         VARCHAR(10)   NULL,   -- ej. "Endodoncia pieza 36"
+    PiezaDental         VARCHAR(10)   NULL,
     Fecha               DATE          NOT NULL,
     Hora                TIME(0)       NOT NULL,
     IdEstadoCita        TINYINT       NOT NULL CONSTRAINT FK_Cita_EstadoCita REFERENCES dbo.EstadoCita (IdEstadoCita)
                                                CONSTRAINT DF_Cita_IdEstadoCita DEFAULT (1),
     Observaciones       NVARCHAR(500) NULL,
-    -- Recordatorio
+
     RecordarDiaAntes    BIT           NOT NULL CONSTRAINT DF_Cita_RecordarDiaAntes DEFAULT (1),
     MostrarEnPanel      BIT           NOT NULL CONSTRAINT DF_Cita_MostrarEnPanel DEFAULT (1),
-    FechaRecordatorio   DATETIME2(0)  NULL,   -- cuándo se envió; NULL = pendiente
+    FechaRecordatorio   DATETIME2(0)  NULL,
     RecordatorioEnviado AS (CONVERT(BIT, CASE WHEN FechaRecordatorio IS NULL THEN 0 ELSE 1 END)),
-    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_Cita_FechaRegistro DEFAULT (SYSDATETIME()),
+    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_Cita_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
     FechaModificacion   DATETIME2(0)  NULL,
     IdUsuarioRegistro   INT           NULL CONSTRAINT FK_Cita_Usuario REFERENCES dbo.Usuario (IdUsuario)
 );
@@ -327,24 +264,18 @@ CREATE INDEX IX_Cita_Fecha ON dbo.Cita (Fecha, Hora) INCLUDE (IdPaciente, IdOdon
 CREATE INDEX IX_Cita_Odontologo ON dbo.Cita (IdOdontologo, Fecha, Hora);
 CREATE INDEX IX_Cita_Paciente ON dbo.Cita (IdPaciente, Fecha);
 GO
--- Nota: evitar dos citas del mismo odontólogo a la misma hora se valida en la Capa de Negocio
--- usando EstadoCita.OcupaHorario (una cita cancelada libera el horario).
-
-/* =====================================================================
-   6. HISTORIA CLÍNICA (pestaña "Evolución")
-   ===================================================================== */
 
 CREATE TABLE dbo.Atencion (
     IdAtencion          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Atencion PRIMARY KEY,
     IdPaciente          INT           NOT NULL CONSTRAINT FK_Atencion_Paciente REFERENCES dbo.Paciente (IdPaciente),
     IdOdontologo        INT           NOT NULL CONSTRAINT FK_Atencion_Odontologo REFERENCES dbo.Odontologo (IdOdontologo),
     IdCita              INT           NULL CONSTRAINT FK_Atencion_Cita REFERENCES dbo.Cita (IdCita),
-    Fecha               DATE          NOT NULL CONSTRAINT DF_Atencion_Fecha DEFAULT (CONVERT(DATE, SYSDATETIME())),
+    Fecha               DATE          NOT NULL CONSTRAINT DF_Atencion_Fecha DEFAULT (CONVERT(DATE, CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))),
     PiezaDental         VARCHAR(10)   NULL,
     Motivo              NVARCHAR(200) NOT NULL,
     Diagnostico         NVARCHAR(300) NOT NULL,
     Procedimiento       NVARCHAR(1000) NULL,
-    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_Atencion_FechaRegistro DEFAULT (SYSDATETIME()),
+    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_Atencion_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
     IdUsuarioRegistro   INT           NULL CONSTRAINT FK_Atencion_Usuario REFERENCES dbo.Usuario (IdUsuario)
 );
 GO
@@ -353,17 +284,11 @@ CREATE INDEX IX_Atencion_Paciente ON dbo.Atencion (IdPaciente, Fecha DESC);
 CREATE INDEX IX_Atencion_Fecha ON dbo.Atencion (Fecha);
 GO
 
-/* =====================================================================
-   7. PLAN DE TRATAMIENTO Y CONSENTIMIENTO
-   ===================================================================== */
-
--- Cabecera: un paciente puede tener varios planes en el tiempo.
--- Observaciones = el texto del plan, ej. "1) Resina en pieza 14. 2) Corona..."
 CREATE TABLE dbo.PlanTratamiento (
     IdPlan              INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PlanTratamiento PRIMARY KEY,
     IdPaciente          INT           NOT NULL CONSTRAINT FK_PlanTratamiento_Paciente REFERENCES dbo.Paciente (IdPaciente),
     IdOdontologo        INT           NULL CONSTRAINT FK_PlanTratamiento_Odontologo REFERENCES dbo.Odontologo (IdOdontologo),
-    FechaCreacion       DATE          NOT NULL CONSTRAINT DF_PlanTratamiento_FechaCreacion DEFAULT (CONVERT(DATE, SYSDATETIME())),
+    FechaCreacion       DATE          NOT NULL CONSTRAINT DF_PlanTratamiento_FechaCreacion DEFAULT (CONVERT(DATE, CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))),
     Observaciones       NVARCHAR(500) NULL,
     Activo              BIT           NOT NULL CONSTRAINT DF_PlanTratamiento_Activo DEFAULT (1),
     IdUsuarioRegistro   INT           NULL CONSTRAINT FK_PlanTratamiento_Usuario REFERENCES dbo.Usuario (IdUsuario)
@@ -373,22 +298,18 @@ GO
 CREATE INDEX IX_PlanTratamiento_Paciente ON dbo.PlanTratamiento (IdPaciente);
 GO
 
--- Detalle: cada fila de la tabla del plan
--- (Fecha | Doctor | Tratamiento | Pieza | Total | A cuenta | Saldo | Firma).
--- "A cuenta" y "Saldo" NO se guardan: salen de los pagos (vista vw_PlanSaldo).
--- Todo lo que se cobra es una fila del plan, incluso una limpieza suelta.
 CREATE TABLE dbo.PlanTratamientoDetalle (
     IdPlanDetalle       INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PlanTratamientoDetalle PRIMARY KEY,
     IdPlan              INT           NOT NULL CONSTRAINT FK_PlanDetalle_Plan REFERENCES dbo.PlanTratamiento (IdPlan),
     IdTratamiento       INT           NOT NULL CONSTRAINT FK_PlanDetalle_Tratamiento REFERENCES dbo.Tratamiento (IdTratamiento),
     IdOdontologo        INT           NULL CONSTRAINT FK_PlanDetalle_Odontologo REFERENCES dbo.Odontologo (IdOdontologo),
-    Fecha               DATE          NULL,   -- NULL = aún sin fecha ("—")
+    Fecha               DATE          NULL,
     PiezaDental         VARCHAR(10)   NULL,
-    Precio              DECIMAL(10,2) NOT NULL CONSTRAINT CK_PlanDetalle_Precio CHECK (Precio > 0), -- "Total": precio al momento de agregarlo
-    FirmaPaciente       BIT           NOT NULL CONSTRAINT DF_PlanDetalle_FirmaPaciente DEFAULT (0),   -- "Paciente conforme"
+    Precio              DECIMAL(10,2) NOT NULL CONSTRAINT CK_PlanDetalle_Precio CHECK (Precio > 0),
+    FirmaPaciente       BIT           NOT NULL CONSTRAINT DF_PlanDetalle_FirmaPaciente DEFAULT (0),
     IdEstadoPlan        TINYINT       NOT NULL CONSTRAINT FK_PlanDetalle_EstadoPlan REFERENCES dbo.EstadoPlan (IdEstadoPlan)
                                                CONSTRAINT DF_PlanDetalle_IdEstadoPlan DEFAULT (1),
-    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_PlanDetalle_FechaRegistro DEFAULT (SYSDATETIME()),
+    FechaRegistro       DATETIME2(0)  NOT NULL CONSTRAINT DF_PlanDetalle_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
     IdUsuarioRegistro   INT           NULL CONSTRAINT FK_PlanDetalle_Usuario REFERENCES dbo.Usuario (IdUsuario)
 );
 GO
@@ -396,25 +317,24 @@ GO
 CREATE INDEX IX_PlanDetalle_Plan ON dbo.PlanTratamientoDetalle (IdPlan);
 GO
 
--- Pestaña "Consentimiento": igual a la hoja física de la clínica.
 CREATE TABLE dbo.Consentimiento (
     IdConsentimiento            INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Consentimiento PRIMARY KEY,
     IdPaciente                  INT            NOT NULL CONSTRAINT FK_Consentimiento_Paciente REFERENCES dbo.Paciente (IdPaciente),
     IdOdontologo                INT            NOT NULL CONSTRAINT FK_Consentimiento_Odontologo REFERENCES dbo.Odontologo (IdOdontologo),
     IdPlan                      INT            NULL CONSTRAINT FK_Consentimiento_Plan REFERENCES dbo.PlanTratamiento (IdPlan),
     Diagnostico                 NVARCHAR(300)  NULL,
-    Procedimiento               NVARCHAR(500)  NOT NULL,   -- en términos sencillos
-    Riesgos                     NVARCHAR(500)  NULL,       -- riesgos, ventajas y beneficios
+    Procedimiento               NVARCHAR(500)  NOT NULL,
+    Riesgos                     NVARCHAR(500)  NULL,
     Alternativas                NVARCHAR(300)  NULL,
     ConsecuenciasNoTratamiento  NVARCHAR(300)  NULL,
-    -- Declaraciones del paciente
+
     ExplicacionClara            BIT            NOT NULL CONSTRAINT DF_Consentimiento_ExplicacionClara  DEFAULT (0),
-    AutorizaRegistros           BIT            NOT NULL CONSTRAINT DF_Consentimiento_AutorizaRegistros DEFAULT (0), -- fotos, videos
+    AutorizaRegistros           BIT            NOT NULL CONSTRAINT DF_Consentimiento_AutorizaRegistros DEFAULT (0),
     AceptaPresupuesto           BIT            NOT NULL CONSTRAINT DF_Consentimiento_AceptaPresupuesto DEFAULT (0),
     Firmado                     BIT            NOT NULL CONSTRAINT DF_Consentimiento_Firmado           DEFAULT (0),
     Lugar                       NVARCHAR(100)  NOT NULL CONSTRAINT DF_Consentimiento_Lugar DEFAULT (N'Tacna'),
-    Fecha                       DATE           NOT NULL CONSTRAINT DF_Consentimiento_Fecha DEFAULT (CONVERT(DATE, SYSDATETIME())),
-    FechaRegistro               DATETIME2(0)   NOT NULL CONSTRAINT DF_Consentimiento_FechaRegistro DEFAULT (SYSDATETIME()),
+    Fecha                       DATE           NOT NULL CONSTRAINT DF_Consentimiento_Fecha DEFAULT (CONVERT(DATE, CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))),
+    FechaRegistro               DATETIME2(0)   NOT NULL CONSTRAINT DF_Consentimiento_FechaRegistro DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
     IdUsuarioRegistro           INT            NULL CONSTRAINT FK_Consentimiento_Usuario REFERENCES dbo.Usuario (IdUsuario)
 );
 GO
@@ -422,26 +342,22 @@ GO
 CREATE INDEX IX_Consentimiento_Paciente ON dbo.Consentimiento (IdPaciente, Fecha DESC);
 GO
 
-/* =====================================================================
-   8. PAGOS
-   ===================================================================== */
-
--- Pago: el recibo. Puede cubrir varias filas del plan (ver PagoDetalle).
 CREATE TABLE dbo.Pago (
     IdPago              INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Pago PRIMARY KEY,
     NumeroRecibo        AS ('R-' + RIGHT('000000' + CONVERT(VARCHAR(10), IdPago), 6)) PERSISTED,
     IdPaciente          INT           NOT NULL CONSTRAINT FK_Pago_Paciente REFERENCES dbo.Paciente (IdPaciente),
     IdMetodoPago        TINYINT       NOT NULL CONSTRAINT FK_Pago_MetodoPago REFERENCES dbo.MetodoPago (IdMetodoPago),
-    TipoPago            CHAR(1)       NOT NULL CONSTRAINT CK_Pago_TipoPago CHECK (TipoPago IN ('T', 'C')), -- T = Pago total, C = A cuenta (parcial)
-    NumeroOperacion     VARCHAR(30)   NULL,   -- Yape/Plin/transferencia, o voucher / últimos 4 dígitos de la tarjeta
-    FechaHora           DATETIME2(0)  NOT NULL CONSTRAINT DF_Pago_FechaHora DEFAULT (SYSDATETIME()),
-    Total               DECIMAL(10,2) NOT NULL CONSTRAINT CK_Pago_Total CHECK (Total > 0),   -- lo que se aplica al plan
+    TipoPago            CHAR(1)       NOT NULL CONSTRAINT CK_Pago_TipoPago CHECK (TipoPago IN ('T', 'C')),
+    NumeroOperacion     VARCHAR(30)   NULL,
+    FechaHora           DATETIME2(0)  NOT NULL CONSTRAINT DF_Pago_FechaHora DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
+    Total               DECIMAL(10,2) NOT NULL CONSTRAINT CK_Pago_Total CHECK (Total > 0),
     MontoRecibido       DECIMAL(10,2) NOT NULL,
     Vuelto              AS (MontoRecibido - Total) PERSISTED,
     Anulado             BIT           NOT NULL CONSTRAINT DF_Pago_Anulado DEFAULT (0),
     IdUsuarioRegistro   INT           NULL CONSTRAINT FK_Pago_Usuario REFERENCES dbo.Usuario (IdUsuario),
+    ReferenciaPasarela  VARCHAR(64)   NULL,
     CONSTRAINT CK_Pago_MontoRecibido CHECK (MontoRecibido >= Total),
-    -- Solo el efectivo (Id 1) puede dar vuelto y no lleva N.° de operación.
+
     CONSTRAINT CK_Pago_Vuelto     CHECK (IdMetodoPago = 1 OR MontoRecibido = Total),
     CONSTRAINT CK_Pago_Operacion  CHECK (IdMetodoPago = 1 OR NumeroOperacion IS NOT NULL)
 );
@@ -450,10 +366,11 @@ GO
 CREATE UNIQUE INDEX UQ_Pago_NumeroRecibo ON dbo.Pago (NumeroRecibo);
 CREATE INDEX IX_Pago_FechaHora ON dbo.Pago (FechaHora) INCLUDE (Total, Anulado);
 CREATE INDEX IX_Pago_Paciente ON dbo.Pago (IdPaciente);
+
+CREATE UNIQUE INDEX UQ_Pago_ReferenciaPasarela ON dbo.Pago (ReferenciaPasarela)
+    WHERE ReferenciaPasarela IS NOT NULL;
 GO
 
--- Cuánto de cada fila del plan se pagó en cada recibo (permite pagos a cuenta).
--- La suma de PagoDetalle.Monto de un pago debe ser igual a Pago.Total (se valida en la Capa de Negocio).
 CREATE TABLE dbo.PagoDetalle (
     IdPago              INT           NOT NULL CONSTRAINT FK_PagoDetalle_Pago REFERENCES dbo.Pago (IdPago),
     IdPlanDetalle       INT           NOT NULL CONSTRAINT FK_PagoDetalle_PlanDetalle REFERENCES dbo.PlanTratamientoDetalle (IdPlanDetalle),
@@ -465,30 +382,18 @@ GO
 CREATE INDEX IX_PagoDetalle_PlanDetalle ON dbo.PagoDetalle (IdPlanDetalle) INCLUDE (Monto);
 GO
 
-/* =====================================================================
-   9. ASISTENTE IA
-   ===================================================================== */
-
--- Registro de preguntas y respuestas (historial y auditoría del asistente).
 CREATE TABLE dbo.ConsultaAsistente (
     IdConsulta          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ConsultaAsistente PRIMARY KEY,
     IdUsuario           INT           NOT NULL CONSTRAINT FK_ConsultaAsistente_Usuario REFERENCES dbo.Usuario (IdUsuario),
     Pregunta            NVARCHAR(1000) NOT NULL,
     Respuesta           NVARCHAR(MAX) NULL,
-    FechaHora           DATETIME2(0)  NOT NULL CONSTRAINT DF_ConsultaAsistente_FechaHora DEFAULT (SYSDATETIME())
+    FechaHora           DATETIME2(0)  NOT NULL CONSTRAINT DF_ConsultaAsistente_FechaHora DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'))
 );
 GO
 
 CREATE INDEX IX_ConsultaAsistente_Usuario ON dbo.ConsultaAsistente (IdUsuario, FechaHora DESC);
 GO
 
-/* =====================================================================
-   10. VISTAS
-   Consultas ya armadas para el panel principal, pagos y el asistente IA.
-   El asistente IA debería leer SOLO de estas vistas (ver sección final).
-   ===================================================================== */
-
--- Alertas de la anamnesis por paciente, ej. "alergia a medicamento (Penicilina) · hipertensión arterial".
 CREATE VIEW dbo.vw_AlertasPaciente
 AS
 SELECT  p.IdPaciente,
@@ -538,8 +443,6 @@ JOIN    dbo.Tratamiento t  ON t.IdTratamiento = c.IdTratamiento
 JOIN    dbo.EstadoCita  e  ON e.IdEstadoCita  = c.IdEstadoCita;
 GO
 
--- Cada fila del plan con lo pagado (A cuenta) y lo que falta (Saldo).
--- No incluye las filas canceladas (IdEstadoPlan = 4) ni los planes inactivos.
 CREATE VIEW dbo.vw_PlanSaldo
 AS
 SELECT  d.IdPlanDetalle,
@@ -572,7 +475,6 @@ WHERE   pl.Activo = 1
   AND   d.IdEstadoPlan <> 4;
 GO
 
--- Saldo total por paciente (solo los que deben algo).
 CREATE VIEW dbo.vw_SaldoPaciente
 AS
 SELECT  IdPaciente,
@@ -632,14 +534,6 @@ JOIN    dbo.Paciente   p ON p.IdPaciente   = a.IdPaciente
 JOIN    dbo.Odontologo o ON o.IdOdontologo = a.IdOdontologo;
 GO
 
-/* =====================================================================
-   11. PROCEDIMIENTOS ALMACENADOS
-   Se usa CREATE OR ALTER: si ya tienen la base creada, pueden ejecutar
-   solo esta sección para agregar o actualizar los procedimientos.
-   ===================================================================== */
-
--- ---------------------------------------------------------- Odontólogos
-
 CREATE OR ALTER PROCEDURE dbo.USP_ListarEspecialidades
 AS
 BEGIN
@@ -663,7 +557,6 @@ BEGIN
 END
 GO
 
--- Devuelve 1 si el N.° COP ya lo usa OTRO odontólogo (@IdOdontologo = el que se edita, o NULL si es nuevo).
 CREATE OR ALTER PROCEDURE dbo.USP_ExisteNumeroCOP
     @NumeroCOP     VARCHAR(10),
     @IdOdontologo  INT = NULL
@@ -714,7 +607,6 @@ BEGIN
 END
 GO
 
--- Borrado lógico: el odontólogo tiene citas y atenciones asociadas, no se elimina.
 CREATE OR ALTER PROCEDURE dbo.USP_DesactivarOdontologo
     @IdOdontologo INT
 AS
@@ -724,9 +616,6 @@ BEGIN
 END
 GO
 
--- --------------------------------------------------------- Tratamientos
-
--- Solo los activos: los desactivados ya no se ofrecen en citas ni planes.
 CREATE OR ALTER PROCEDURE dbo.USP_ListarTratamientos
 AS
 BEGIN
@@ -738,8 +627,6 @@ BEGIN
 END
 GO
 
--- Devuelve 1 si el nombre ya lo usa OTRO tratamiento (@IdTratamiento = el que se edita, o NULL si es nuevo).
--- Incluye los inactivos porque la columna Nombre es UNIQUE en toda la tabla.
 CREATE OR ALTER PROCEDURE dbo.USP_ExisteNombreTratamiento
     @Nombre         NVARCHAR(100),
     @IdTratamiento  INT = NULL
@@ -783,7 +670,6 @@ BEGIN
 END
 GO
 
--- Borrado lógico: las citas y planes de tratamiento lo referencian, no se elimina.
 CREATE OR ALTER PROCEDURE dbo.USP_DesactivarTratamiento
     @IdTratamiento INT
 AS
@@ -793,18 +679,10 @@ BEGIN
 END
 GO
 
--- Citas y Pacientes: las tablas tienen columnas calculadas PERSISTED (NumeroHistoria, NumeroRecibo),
--- así que los procedimientos deben crearse con QUOTED_IDENTIFIER ON (SSMS ya lo usa; con sqlcmd use -I).
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- --------------------------------------------------------------- Citas
-
--- Citas que se cruzan con un horario propuesto.
--- Hay cruce cuando el MISMO odontólogo o el MISMO paciente ya tiene una cita que se superpone,
--- usando la duración del tratamiento (ej. una endodoncia de 90 min a las 09:00 ocupa hasta las 10:30).
--- Las citas cuyo estado no ocupa horario (Cancelada) no cuentan. @IdCita = la cita que se edita (NULL si es nueva).
 CREATE OR ALTER FUNCTION dbo.fn_CrucesCita
 (
     @IdCita         INT,
@@ -820,7 +698,7 @@ RETURN
     SELECT  c.IdCita,
             c.Hora,
             DATEADD(MINUTE, t.DuracionMin, c.Hora)                   AS HoraFin,
-            CASE WHEN c.IdOdontologo = @IdOdontologo THEN 'O' ELSE 'P' END AS Tipo,  -- O = odontólogo ocupado, P = paciente ocupado
+            CASE WHEN c.IdOdontologo = @IdOdontologo THEN 'O' ELSE 'P' END AS Tipo,
             p.Nombres + N' ' + p.Apellidos                           AS Paciente,
             o.Nombres + N' ' + o.Apellidos                           AS Odontologo
     FROM    dbo.Cita c
@@ -839,7 +717,6 @@ RETURN
       AND   n.Inicio < DATEDIFF(MINUTE, CAST('00:00' AS TIME(0)), c.Hora) + t.DuracionMin;
 GO
 
--- Filtros opcionales: NULL = sin filtrar.
 CREATE OR ALTER PROCEDURE dbo.USP_ListarCitas
     @Fecha         DATE    = NULL,
     @IdOdontologo  INT     = NULL,
@@ -868,7 +745,6 @@ BEGIN
 END
 GO
 
--- Pacientes activos para elegir en una cita.
 CREATE OR ALTER PROCEDURE dbo.USP_ListarPacientesActivos
 AS
 BEGIN
@@ -880,8 +756,6 @@ BEGIN
 END
 GO
 
--- Primera cita que se cruza con el horario propuesto (vacío si el horario está libre).
--- La Capa de Negocio lo usa para dar un mensaje claro; Registrar/Actualizar lo vuelven a validar.
 CREATE OR ALTER PROCEDURE dbo.USP_BuscarCruceCita
     @IdCita         INT = NULL,
     @IdPaciente     INT,
@@ -916,7 +790,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
-        -- Un solo candado para la agenda: dos recepcionistas no pueden reservar el mismo horario a la vez.
+
         EXEC sp_getapplock @Resource = 'DentoTacna_Agenda', @LockMode = 'Exclusive', @LockOwner = 'Transaction';
 
         IF EXISTS (SELECT 1 FROM dbo.EstadoCita WHERE IdEstadoCita = @IdEstadoCita AND OcupaHorario = 1)
@@ -932,7 +806,6 @@ BEGIN
 END
 GO
 
--- Si cambia la fecha o la hora es una reprogramación: el recordatorio vuelve a quedar pendiente.
 CREATE OR ALTER PROCEDURE dbo.USP_ActualizarCita
     @IdCita             INT,
     @IdPaciente         INT,
@@ -956,19 +829,16 @@ BEGIN
             THROW 50003, N'La cita ya no existe.', 1;
 
         IF EXISTS (SELECT 1 FROM dbo.Cita
-                   WHERE IdCita = @IdCita AND IdEstadoCita = 5   -- Atendida
+                   WHERE IdCita = @IdCita AND IdEstadoCita = 5
                      AND (Fecha <> @Fecha OR Hora <> @Hora))
             THROW 50002, N'Una cita atendida no se puede reprogramar.', 1;
 
-        -- Una cita atendida ya tiene su atención: no cambia de estado (ni se cancela por aquí)
-        -- ni de paciente, odontólogo o tratamiento.
         IF EXISTS (SELECT 1 FROM dbo.Cita
                    WHERE IdCita = @IdCita AND IdEstadoCita = 5
                      AND (@IdEstadoCita <> 5 OR IdPaciente <> @IdPaciente
                           OR IdOdontologo <> @IdOdontologo OR IdTratamiento <> @IdTratamiento))
             THROW 50002, N'Una cita atendida no puede cambiar de estado, paciente, odontólogo ni tratamiento.', 1;
 
-        -- "Atendida" solo la pone USP_RegistrarAtencion, junto con la atención.
         IF @IdEstadoCita = 5 AND EXISTS (SELECT 1 FROM dbo.Cita WHERE IdCita = @IdCita AND IdEstadoCita <> 5)
             THROW 50002, N'Para marcar la cita como Atendida registre la atención.', 1;
 
@@ -981,23 +851,21 @@ BEGIN
                IdPaciente = @IdPaciente, IdOdontologo = @IdOdontologo, IdTratamiento = @IdTratamiento,
                PiezaDental = @PiezaDental, Fecha = @Fecha, Hora = @Hora, IdEstadoCita = @IdEstadoCita,
                Observaciones = @Observaciones, RecordarDiaAntes = @RecordarDiaAntes, MostrarEnPanel = @MostrarEnPanel,
-               FechaModificacion = SYSDATETIME()
+               FechaModificacion = CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')
         WHERE  IdCita = @IdCita;
     COMMIT TRANSACTION;
 END
 GO
 
--- Cancelar no borra: la cita queda en el historial y libera el horario (EstadoCita.OcupaHorario = 0).
 CREATE OR ALTER PROCEDURE dbo.USP_CancelarCita
     @IdCita INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    -- La condición va en el mismo UPDATE: si otro usuario registra la atención en ese instante,
-    -- la cita no puede quedar Cancelada con una atención registrada.
+
     UPDATE dbo.Cita
-    SET    IdEstadoCita = 6, FechaModificacion = SYSDATETIME()
-    WHERE  IdCita = @IdCita AND IdEstadoCita NOT IN (5, 6);   -- Atendida, Cancelada
+    SET    IdEstadoCita = 6, FechaModificacion = CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')
+    WHERE  IdCita = @IdCita AND IdEstadoCita NOT IN (5, 6);
 
     IF @@ROWCOUNT = 0
     BEGIN
@@ -1010,8 +878,6 @@ BEGIN
     END
 END
 GO
-
--- ------------------------------------------------------------ Pacientes
 
 CREATE OR ALTER PROCEDURE dbo.USP_ListarTiposDocumento
 AS
@@ -1032,8 +898,6 @@ BEGIN
 END
 GO
 
--- Búsqueda de la lista de Pacientes: por N.° de historia, documento o nombre (en cualquier orden).
--- @Texto y @IdPrograma son opcionales (NULL = sin filtrar). Solo pacientes activos.
 CREATE OR ALTER PROCEDURE dbo.USP_BuscarPacientes
     @Texto       NVARCHAR(100) = NULL,
     @IdPrograma  TINYINT       = NULL
@@ -1076,8 +940,6 @@ BEGIN
 END
 GO
 
--- Paciente que ya usa ese documento (vacío si nadie). @IdPaciente = el que se edita, NULL si es nuevo.
--- Incluye inactivos: la restricción UQ_Paciente_Documento también los cuenta.
 CREATE OR ALTER PROCEDURE dbo.USP_BuscarDocumentoPaciente
     @IdTipoDocumento  TINYINT,
     @NumeroDocumento  VARCHAR(12),
@@ -1178,7 +1040,6 @@ BEGIN
 END
 GO
 
--- Borrado lógico: el paciente tiene citas, atenciones y pagos asociados, no se elimina.
 CREATE OR ALTER PROCEDURE dbo.USP_DesactivarPaciente
     @IdPaciente INT
 AS
@@ -1187,8 +1048,6 @@ BEGIN
     UPDATE dbo.Paciente SET Activo = 0 WHERE IdPaciente = @IdPaciente;
 END
 GO
-
--- ------------------------------------------------- Pacientes: anamnesis
 
 CREATE OR ALTER PROCEDURE dbo.USP_ListarPreguntasAnamnesis
 AS
@@ -1210,7 +1069,6 @@ BEGIN
 END
 GO
 
--- Guarda (o reemplaza) la respuesta a una pregunta.
 CREATE OR ALTER PROCEDURE dbo.USP_GuardarRespuestaAnamnesis
     @IdPaciente  INT,
     @IdPregunta  TINYINT,
@@ -1229,7 +1087,6 @@ BEGIN
 END
 GO
 
--- Texto "Otros" y fecha de la última actualización de la anamnesis.
 CREATE OR ALTER PROCEDURE dbo.USP_ActualizarAnamnesisPaciente
     @IdPaciente    INT,
     @Otros         NVARCHAR(500) = NULL,
@@ -1238,14 +1095,11 @@ AS
 BEGIN
     SET NOCOUNT ON;
     UPDATE dbo.Paciente
-    SET    AnamnesisOtros = @Otros, FechaAnamnesis = SYSDATETIME(), IdOdontologoAnamnesis = @IdOdontologo
+    SET    AnamnesisOtros = @Otros, FechaAnamnesis = CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'), IdOdontologoAnamnesis = @IdOdontologo
     WHERE  IdPaciente = @IdPaciente;
 END
 GO
 
--- ------------------------------- Pacientes: historia clínica y plan
-
--- Pestaña "Evolución": atenciones del paciente, la más reciente primero.
 CREATE OR ALTER PROCEDURE dbo.USP_ListarAtencionesPaciente
     @IdPaciente INT
 AS
@@ -1258,7 +1112,6 @@ BEGIN
 END
 GO
 
--- Plan activo más reciente del paciente (cabecera). Vacío si aún no tiene plan.
 CREATE OR ALTER PROCEDURE dbo.USP_ObtenerPlanActivo
     @IdPaciente INT
 AS
@@ -1271,7 +1124,6 @@ BEGIN
 END
 GO
 
--- Filas del plan con lo pagado y el saldo (de vw_PlanSaldo: sin filas canceladas).
 CREATE OR ALTER PROCEDURE dbo.USP_ListarPlanPaciente
     @IdPaciente INT
 AS
@@ -1285,8 +1137,6 @@ BEGIN
 END
 GO
 
--- Agrega una fila al plan activo; si el paciente no tiene plan, lo crea.
--- @Observaciones = texto general del plan (se guarda en la cabecera).
 CREATE OR ALTER PROCEDURE dbo.USP_AgregarDetallePlan
     @IdPaciente         INT,
     @IdOdontologo       INT           = NULL,
@@ -1326,9 +1176,6 @@ BEGIN
 END
 GO
 
--- ---------------------------------------------------------- Atenciones
--- Citas del paciente que todavía se pueden atender: ni atendidas ni canceladas,
--- de hoy o anteriores (no se atiende una cita futura) y sin atención registrada.
 CREATE OR ALTER PROCEDURE dbo.USP_ListarCitasPorAtender
     @IdPaciente INT,
     @Hasta      DATE
@@ -1340,15 +1187,13 @@ BEGIN
     FROM    dbo.vw_Citas v
     JOIN    dbo.Cita c ON c.IdCita = v.IdCita
     WHERE   v.IdPaciente = @IdPaciente
-      AND   v.IdEstadoCita NOT IN (5, 6)          -- Atendida, Cancelada
+      AND   v.IdEstadoCita NOT IN (5, 6)
       AND   v.Fecha <= @Hasta
       AND   NOT EXISTS (SELECT 1 FROM dbo.Atencion a WHERE a.IdCita = v.IdCita)
     ORDER BY v.Fecha DESC, v.Hora DESC;
 END
 GO
 
--- Registra la atención y, si viene de una cita, la deja como Atendida.
--- Las dos cosas van en una sola transacción: o se guardan ambas o ninguna.
 CREATE OR ALTER PROCEDURE dbo.USP_RegistrarAtencion
     @IdPaciente         INT,
     @IdOdontologo       INT,
@@ -1392,14 +1237,12 @@ BEGIN
 
         IF @IdCita IS NOT NULL
             UPDATE dbo.Cita
-            SET    IdEstadoCita = 5, FechaModificacion = SYSDATETIME()
+            SET    IdEstadoCita = 5, FechaModificacion = CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')
             WHERE  IdCita = @IdCita;
     COMMIT TRANSACTION;
 END
 GO
 
--- ---------------------------------------------------------- Panel principal
--- Los cuatro indicadores del panel en una sola consulta. Las canceladas no cuentan.
 CREATE OR ALTER PROCEDURE dbo.USP_PanelIndicadores
     @Hoy DATE
 AS
@@ -1418,8 +1261,6 @@ BEGIN
 END
 GO
 
--- Datos del recuadro "Próximo paciente" que no están en la ficha:
--- alertas de la anamnesis, saldo y estado del último consentimiento.
 CREATE OR ALTER PROCEDURE dbo.USP_ResumenPacientePanel
     @IdPaciente INT
 AS
@@ -1433,24 +1274,18 @@ BEGIN
 END
 GO
 
--- Guarda que se envió el recordatorio. Devuelve 1 si se marcó (0 = ya estaba enviado, cancelada o no existe).
 CREATE OR ALTER PROCEDURE dbo.USP_MarcarRecordatorioEnviado
     @IdCita INT
 AS
 BEGIN
     SET NOCOUNT ON;
     UPDATE dbo.Cita
-    SET    FechaRecordatorio = SYSDATETIME()
+    SET    FechaRecordatorio = CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')
     WHERE  IdCita = @IdCita AND FechaRecordatorio IS NULL AND IdEstadoCita <> 6;
     SELECT @@ROWCOUNT AS Marcadas;
 END
 GO
 
--- ---------------------------------------------------------- Asistente IA
--- Todos son de SOLO LECTURA y leen únicamente las vistas de la sección 10,
--- salvo USP_IA_RegistrarConsulta, que guarda el historial del chat.
-
--- Citas de un día. @IdEstadoCita opcional (ej. 2 = Sin confirmar).
 CREATE OR ALTER PROCEDURE dbo.USP_IA_CitasPorFecha
     @Fecha         DATE,
     @IdEstadoCita  TINYINT = NULL
@@ -1466,8 +1301,6 @@ BEGIN
 END
 GO
 
--- Busca pacientes activos por nombre, apellido, N.° de historia o documento (máx. 10).
--- Sin distinguir tildes ni mayúsculas: "maria" encuentra a "María".
 CREATE OR ALTER PROCEDURE dbo.USP_IA_BuscarPaciente
     @Texto NVARCHAR(60)
 AS
@@ -1484,7 +1317,6 @@ BEGIN
 END
 GO
 
--- Filas del plan con saldo de un paciente.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_SaldoPaciente
     @IdPaciente INT
 AS
@@ -1497,7 +1329,6 @@ BEGIN
 END
 GO
 
--- Todos los pacientes que deben algo, de mayor a menor saldo.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_PacientesConSaldo
 AS
 BEGIN
@@ -1508,7 +1339,6 @@ BEGIN
 END
 GO
 
--- Lo cobrado en un día, agrupado por método de pago.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_Cobrado
     @Fecha DATE
 AS
@@ -1522,7 +1352,6 @@ BEGIN
 END
 GO
 
--- Alertas de la anamnesis (sin filas = el paciente no tiene alertas).
 CREATE OR ALTER PROCEDURE dbo.USP_IA_AlertasPaciente
     @IdPaciente INT
 AS
@@ -1534,7 +1363,6 @@ BEGIN
 END
 GO
 
--- Última atención registrada del paciente.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_UltimaVisita
     @IdPaciente INT
 AS
@@ -1548,8 +1376,6 @@ BEGIN
 END
 GO
 
--- Citas de un rango de fechas (la Capa de Negocio limita el rango a 31 días),
--- con filtro opcional por nombre del odontólogo (sin distinguir tildes).
 CREATE OR ALTER PROCEDURE dbo.USP_IA_CitasPorRango
     @Desde       DATE,
     @Hasta       DATE,
@@ -1566,7 +1392,6 @@ BEGIN
 END
 GO
 
--- Lo cobrado en un período, agrupado por método de pago.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_CobradoPorRango
     @Desde DATE,
     @Hasta DATE
@@ -1581,7 +1406,6 @@ BEGIN
 END
 GO
 
--- Las últimas 10 atenciones del paciente, de la más reciente a la más antigua.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_HistorialAtenciones
     @IdPaciente INT
 AS
@@ -1595,8 +1419,6 @@ BEGIN
 END
 GO
 
--- Plan de tratamiento completo del paciente (todas las filas, no solo las que tienen saldo).
--- Como vw_PlanSaldo, no incluye las filas canceladas ni los planes inactivos.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_PlanPaciente
     @IdPaciente INT
 AS
@@ -1611,9 +1433,6 @@ BEGIN
 END
 GO
 
--- Resumen de un período en una sola tabla (Indicador, Detalle, Cantidad, Importe):
--- citas por estado, citas por odontólogo y tratamientos agendados (sin canceladas),
--- cobrado por método y pacientes nuevos.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_Estadisticas
     @Desde DATE,
     @Hasta DATE
@@ -1656,7 +1475,6 @@ BEGIN
 END
 GO
 
--- Guarda una pregunta y su respuesta en el historial del asistente.
 CREATE OR ALTER PROCEDURE dbo.USP_IA_RegistrarConsulta
     @IdUsuario  INT,
     @Pregunta   NVARCHAR(1000),
@@ -1669,14 +1487,6 @@ BEGIN
 END
 GO
 
--- ------------------------------------------- Seguridad: inicio de sesión y usuarios
--- Traído de la rama de Jesús. La clave es PBKDF2-HMAC-SHA256 (600 000 iteraciones, sal por cuenta);
--- el hash lo calcula CapaNegocio.clsAcceso_N y aquí solo se guarda y se compara.
--- Los procedimientos de administración vuelven a comprobar que @IdActor sea Administrador.
--- El login valida dos cosas: el rol elegido en el combo (USP_AccesoBuscar solo devuelve la cuenta
--- si su rol es @IdRol) y la clave (la compara clsAcceso_N). Una cuenta = un rol.
-
--- Roles para el combo del login y de Mantenimiento › Usuarios.
 CREATE OR ALTER PROCEDURE dbo.USP_ListarRoles
 AS
 BEGIN
@@ -1697,7 +1507,7 @@ BEGIN
     JOIN dbo.Rol AS r ON r.IdRol = u.IdRol
     LEFT JOIN dbo.Odontologo AS o ON o.IdOdontologo = u.IdOdontologo
     WHERE u.NombreUsuario COLLATE Latin1_General_100_CI_AS = @NombreUsuario
-      AND u.IdRol = @IdRol                -- 2.ª validación: el rol elegido en el login
+      AND u.IdRol = @IdRol
       AND u.Activo = 1 AND DATALENGTH(u.Sal) = 16 AND DATALENGTH(u.ClaveHash) = 32
       AND u.IteracionesClave BETWEEN 600000 AND 2000000
       AND (u.IdRol IN (1, 2) OR (u.IdRol = 3 AND o.Activo = 1))
@@ -1711,7 +1521,7 @@ CREATE OR ALTER PROCEDURE dbo.USP_AccesoRegistrar
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE u SET UltimoAcceso = SYSDATETIME()
+    UPDATE u SET UltimoAcceso = CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')
     FROM dbo.Usuario AS u
     LEFT JOIN dbo.Odontologo AS o ON o.IdOdontologo = u.IdOdontologo
     WHERE u.IdUsuario = @IdUsuario AND u.ClaveHash = @ClaveHash AND u.IdRol = @IdRol
@@ -1823,9 +1633,112 @@ BEGIN
 END;
 GO
 
-/* =====================================================================
-   12. DATOS INICIALES
-   ===================================================================== */
+CREATE OR ALTER PROCEDURE dbo.USP_ListarMetodosPago
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdMetodoPago, Nombre, RequiereOperacion
+    FROM    dbo.MetodoPago
+    WHERE   Activo = 1
+    ORDER BY IdMetodoPago;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_CargosPendientes
+    @IdPaciente INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdPlanDetalle, Tratamiento, PiezaDental, Fecha, Total, ACuenta, Saldo
+    FROM    dbo.vw_PlanSaldo
+    WHERE   IdPaciente = @IdPaciente
+      AND   Saldo > 0
+    ORDER BY CASE WHEN Fecha IS NULL THEN 1 ELSE 0 END, Fecha, IdPlanDetalle;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_PagosDelDia
+    @Fecha DATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  IdPago, NumeroRecibo, Hora, Paciente, Concepto, Tipo, Metodo,
+            NumeroOperacion, Importe
+    FROM    dbo.vw_Pagos
+    WHERE   Fecha = @Fecha
+    ORDER BY FechaHora DESC, IdPago DESC;
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_RegistrarPago
+    @IdPaciente         INT,
+    @IdMetodoPago       TINYINT,
+    @TipoPago           CHAR(1),
+    @NumeroOperacion    VARCHAR(30) = NULL,
+    @Total              DECIMAL(10,2),
+    @MontoRecibido      DECIMAL(10,2),
+    @ReferenciaPasarela VARCHAR(64) = NULL,
+    @IdUsuarioRegistro  INT = NULL,
+    @IdPago             INT OUTPUT,
+    @YaExistia          BIT OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET @YaExistia = 0;
+
+    DECLARE @recurso NVARCHAR(100) = N'DentoTacna_Pago_' + CONVERT(NVARCHAR(10), @IdPaciente);
+    EXEC sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive',
+                       @LockOwner = 'Transaction', @LockTimeout = 10000;
+
+    IF @ReferenciaPasarela IS NOT NULL
+    BEGIN
+        SELECT @IdPago = IdPago FROM dbo.Pago WHERE ReferenciaPasarela = @ReferenciaPasarela;
+        IF @IdPago IS NOT NULL
+        BEGIN
+            SET @YaExistia = 1;
+            RETURN;
+        END
+    END
+
+    IF @Total <= 0
+        THROW 52001, N'El total del pago debe ser mayor a cero.', 1;
+
+    INSERT INTO dbo.Pago (IdPaciente, IdMetodoPago, TipoPago, NumeroOperacion, Total,
+                          MontoRecibido, IdUsuarioRegistro, ReferenciaPasarela)
+    VALUES (@IdPaciente, @IdMetodoPago, @TipoPago, NULLIF(LTRIM(RTRIM(@NumeroOperacion)), ''), @Total,
+            @MontoRecibido, @IdUsuarioRegistro, @ReferenciaPasarela);
+
+    SET @IdPago = SCOPE_IDENTITY();
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_RegistrarPagoDetalle
+    @IdPago         INT,
+    @IdPlanDetalle  INT,
+    @Monto          DECIMAL(10,2)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @PacientePago INT, @PacienteFila INT, @Saldo DECIMAL(10,2);
+
+    SELECT @PacientePago = IdPaciente FROM dbo.Pago WHERE IdPago = @IdPago;
+
+    SELECT @PacienteFila = IdPaciente, @Saldo = Saldo
+    FROM   dbo.vw_PlanSaldo
+    WHERE  IdPlanDetalle = @IdPlanDetalle;
+
+    IF @Monto IS NULL OR @Monto <= 0
+        THROW 52001, N'Cada cargo debe tener un monto mayor a cero.', 1;
+    IF @PacienteFila IS NULL OR @PacienteFila <> @PacientePago
+        THROW 52002, N'Uno de los cargos ya no existe o no es de este paciente. Actualice la pantalla.', 1;
+    IF @Monto > @Saldo
+        THROW 52003, N'El monto supera el saldo de un cargo (quizá ya se cobró). Actualice la pantalla.', 1;
+
+    INSERT INTO dbo.PagoDetalle (IdPago, IdPlanDetalle, Monto)
+    VALUES (@IdPago, @IdPlanDetalle, @Monto);
+END
+GO
 
 INSERT INTO dbo.Rol (IdRol, Nombre, Descripcion) VALUES
     (1, N'Administrador', N'Acceso total, incluido Mantenimiento'),
@@ -1848,11 +1761,10 @@ INSERT INTO dbo.EstadoCita (IdEstadoCita, Nombre, Orden, OcupaHorario) VALUES
 INSERT INTO dbo.EstadoPlan (IdEstadoPlan, Nombre, Orden) VALUES
     (1, N'Pendiente', 1), (2, N'En curso', 2), (3, N'Terminado', 3), (4, N'Cancelado', 4);
 
--- Efectivo debe ser el Id 1 (lo usan CK_Pago_Vuelto y CK_Pago_Operacion).
 INSERT INTO dbo.MetodoPago (IdMetodoPago, Nombre, RequiereOperacion) VALUES
-    (1, N'Efectivo', 0), (2, N'Tarjeta', 1), (3, N'Yape', 1), (4, N'Plin', 1), (5, N'Transferencia', 1);
+    (1, N'Efectivo', 0), (2, N'Tarjeta', 1), (3, N'Yape', 1), (4, N'Plin', 1), (5, N'Transferencia', 1),
+    (6, N'Mercado Pago', 1);
 
--- DNI debe ser el Id 1 (lo usa CK_Paciente_DNI).
 INSERT INTO dbo.TipoDocumento (IdTipoDocumento, Codigo, Nombre, LongitudMax) VALUES
     (1, 'DNI', N'DNI',                   8),
     (2, 'RUT', N'RUT (Chile)',          12),
@@ -1890,7 +1802,6 @@ INSERT INTO dbo.EstadoPieza (IdEstadoPieza, Codigo, Nombre, Orden) VALUES
 INSERT INTO dbo.TipoArchivo (IdTipoArchivo, Nombre) VALUES
     (1, N'Radiografía'), (2, N'Foto'), (3, N'Documento');
 
--- Mismo orden que el catálogo del prototipo: TR-01 a TR-10.
 INSERT INTO dbo.Tratamiento (Nombre, Descripcion, Precio, DuracionMin) VALUES
     (N'Limpieza y profilaxis',   N'Limpieza dental profesional',               120.00,  30),
     (N'Resina compuesta',        N'Restauración estética de una pieza dental',  180.00,  45),
@@ -1902,23 +1813,15 @@ INSERT INTO dbo.Tratamiento (Nombre, Descripcion, Precio, DuracionMin) VALUES
     (N'Instalación de brackets', N'Colocación de brackets superiores e inferiores', 1800.00, 90),
     (N'Implante dental',         N'Colocación de implante de titanio',         3500.00, 120),
     (N'Blanqueamiento',          N'Blanqueamiento dental en consultorio',       380.00,  60),
-    -- Usados en citas y pagos del prototipo (precios de Control de implante: referencial).
+
     (N'Primera consulta',        N'Evaluación inicial del paciente',             50.00,  30),
     (N'Sellantes',               N'Sellado de fosas y fisuras',                 160.00,  30),
     (N'Control de implante',     N'Control posterior a la colocación del implante', 100.00, 30);
 GO
 
--- Cuentas iniciales (PBKDF2-HMAC-SHA256, 600 000 iteraciones, sal distinta por cuenta).
--- Una cuenta por rol. Claves de PRUEBA (datos falsos; también están en el README del repositorio):
---   Rol             Usuario   Clave
---   Administrador   Jesus     jesus123
---   Recepcionista   Yadhira   yadhira123
---   Odontólogo      Gustavo   gustavo123   (vinculado al odontólogo de ejemplo de abajo)
--- Odontólogo de ejemplo: la cuenta de Odontólogo necesita uno activo, y sirve para agendar citas
--- en una base nueva (completar sus datos en Mantenimiento).
 DECLARE @IdOdontologoGustavo INT;
 INSERT INTO dbo.Odontologo (Nombres, Apellidos, NumeroCOP, IdEspecialidad, Activo)
-VALUES (N'Gustavo', N'Por completar', 'SIN-COP-G',
+VALUES (N'Gustavo', N'Vargas', 'SIN-COP-G',
         (SELECT TOP (1) IdEspecialidad FROM dbo.Especialidad ORDER BY IdEspecialidad), 1);
 SET @IdOdontologoGustavo = CONVERT(INT, SCOPE_IDENTITY());
 
@@ -1928,34 +1831,287 @@ INSERT INTO dbo.Usuario (NombreUsuario, NombreCompleto, IdRol, IdOdontologo, Sal
     (N'Gustavo', N'Gustavo', 3, @IdOdontologoGustavo, 0x15ABA06339F38471D43DE6F28E7DB647, 0x4BA085D61C54AEBAE0346589234C9C5D445704B88B82DD116BF000C85EE60986, 600000);
 GO
 
-/* =====================================================================
-   USUARIO DE SOLO LECTURA PARA EL ASISTENTE IA (opcional)
-   Así el asistente nunca puede modificar datos. Ejecutar aparte,
-   cambiando la clave. En Azure SQL, conectado a ESTA base de datos:
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
 
-   CREATE USER asistente_ia WITH PASSWORD = '<<clave segura>>';
-   GRANT SELECT ON dbo.vw_Citas           TO asistente_ia;
-   GRANT SELECT ON dbo.vw_PlanSaldo       TO asistente_ia;
-   GRANT SELECT ON dbo.vw_SaldoPaciente   TO asistente_ia;
-   GRANT SELECT ON dbo.vw_Pagos           TO asistente_ia;
-   GRANT SELECT ON dbo.vw_Atenciones      TO asistente_ia;
-   GRANT SELECT ON dbo.vw_AlertasPaciente TO asistente_ia;
-   -- Procedimientos del asistente (leen las vistas de arriba):
-   GRANT EXECUTE ON dbo.USP_IA_CitasPorFecha     TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_BuscarPaciente    TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_SaldoPaciente     TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_PacientesConSaldo TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_Cobrado           TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_AlertasPaciente   TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_UltimaVisita      TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_CitasPorRango     TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_CobradoPorRango   TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_HistorialAtenciones TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_PlanPaciente      TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_Estadisticas      TO asistente_ia;
-   GRANT EXECUTE ON dbo.USP_IA_RegistrarConsulta TO asistente_ia;  -- única escritura: el historial
+IF EXISTS (SELECT 1 FROM dbo.Paciente WHERE NumeroDocumento = '45872136')
+BEGIN
+    PRINT 'Los datos de prueba ya estaban cargados. No se hizo nada.';
+    RETURN;
+END
 
-   (En SQL Server local primero se crea el LOGIN en master y luego
-    CREATE USER asistente_ia FOR LOGIN asistente_ia;)
-   ===================================================================== */
+BEGIN TRANSACTION;
 
+DECLARE @Hoy    DATE = CONVERT(DATE, CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time'));
+DECLARE @Manana DATE = DATEADD(DAY, 1, @Hoy);
+DECLARE @Hace7  DATE = DATEADD(DAY, -7, @Hoy);
+DECLARE @IdUsuario INT = (SELECT TOP (1) IdUsuario FROM dbo.Usuario ORDER BY IdUsuario);
+
+INSERT INTO dbo.Odontologo (Nombres, Apellidos, NumeroCOP, Telefono, IdEspecialidad, Activo)
+VALUES (N'Martín', N'Quispe Rojas', '24518', '952 114 220', 1, 1),
+       (N'Lucía',  N'Paredes Gil',  '19876', '952 301 774', 2, 1);
+
+DECLARE @Quispe  INT = (SELECT IdOdontologo FROM dbo.Odontologo WHERE NumeroCOP = '24518');
+DECLARE @Paredes INT = (SELECT IdOdontologo FROM dbo.Odontologo WHERE NumeroCOP = '19876');
+
+DECLARE @Limpieza   INT = (SELECT IdTratamiento FROM dbo.Tratamiento WHERE Nombre = N'Limpieza y profilaxis');
+DECLARE @Resina     INT = (SELECT IdTratamiento FROM dbo.Tratamiento WHERE Nombre = N'Resina compuesta');
+DECLARE @Radiografia INT = (SELECT IdTratamiento FROM dbo.Tratamiento WHERE Nombre = N'Radiografía periapical');
+DECLARE @Endodoncia INT = (SELECT IdTratamiento FROM dbo.Tratamiento WHERE Nombre = N'Endodoncia molar');
+DECLARE @ControlOrto INT = (SELECT IdTratamiento FROM dbo.Tratamiento WHERE Nombre = N'Control de ortodoncia');
+DECLARE @Implante   INT = (SELECT IdTratamiento FROM dbo.Tratamiento WHERE Nombre = N'Implante dental');
+DECLARE @Consulta   INT = (SELECT IdTratamiento FROM dbo.Tratamiento WHERE Nombre = N'Primera consulta');
+
+INSERT INTO dbo.Paciente (IdTipoDocumento, NumeroDocumento, Nombres, Apellidos, FechaNacimiento, Sexo,
+                          Telefono, Correo, Direccion, MotivoConsulta, IdPrograma, IdUsuarioRegistro)
+VALUES (1, '45872136', N'María Elena', N'Castillo Ugarte', '1988-03-14', 'F', '952 448 120',
+        N'maria.castillo@correo.pe', N'Av. Bolognesi 455, Tacna', N'Dolor en molar inferior', 1, @IdUsuario),
+       (1, '70123456', N'Joaquín', N'Mamani Flores', '1975-09-02', 'M', '963 220 871',
+        NULL, N'Calle Zela 120, Tacna', N'Evaluación para implante', 3, @IdUsuario),
+       (1, '72654321', N'Luis', N'Fernández Soto', '2004-06-21', 'M', '951 774 302',
+        NULL, N'Urb. Bacigalupo Mz. B Lt. 4', N'Control de brackets', 2, @IdUsuario),
+       (1, '46998812', N'Carmen', N'Rojas Valdivia', '1992-12-01', 'F', '944 610 553',
+        N'carmen.rv@correo.pe', NULL, N'Limpieza', 1, @IdUsuario);
+
+DECLARE @Maria   INT = (SELECT IdPaciente FROM dbo.Paciente WHERE NumeroDocumento = '45872136');
+DECLARE @Joaquin INT = (SELECT IdPaciente FROM dbo.Paciente WHERE NumeroDocumento = '70123456');
+DECLARE @Luis    INT = (SELECT IdPaciente FROM dbo.Paciente WHERE NumeroDocumento = '72654321');
+DECLARE @Carmen  INT = (SELECT IdPaciente FROM dbo.Paciente WHERE NumeroDocumento = '46998812');
+
+INSERT INTO dbo.Cita (IdPaciente, IdOdontologo, IdTratamiento, PiezaDental, Fecha, Hora, IdEstadoCita,
+                      Observaciones, RecordarDiaAntes, IdUsuarioRegistro)
+VALUES
+
+    (@Maria,   @Quispe,  @Radiografia, '36', @Hace7,  '09:00', 5, NULL, 0, @IdUsuario),
+
+    (@Luis,    @Paredes, @ControlOrto, NULL, @Hoy,    '08:30', 5, NULL, 0, @IdUsuario),
+    (@Carmen,  @Quispe,  @Limpieza,    NULL, @Hoy,    '09:00', 3, NULL, 1, @IdUsuario),
+    (@Maria,   @Quispe,  @Endodoncia,  '36', @Hoy,    '10:00', 2, N'Traer radiografía', 1, @IdUsuario),
+    (@Joaquin, @Paredes, @Consulta,    NULL, @Hoy,    '16:00', 1, NULL, 1, @IdUsuario),
+
+    (@Joaquin, @Quispe,  @Implante,    '46', @Manana, '09:00', 1, NULL, 1, @IdUsuario),
+    (@Carmen,  @Paredes, @Resina,      '21', @Manana, '11:00', 2, NULL, 1, @IdUsuario),
+    (@Luis,    @Paredes, @ControlOrto, NULL, @Manana, '15:30', 1, NULL, 1, @IdUsuario);
+
+INSERT INTO dbo.Atencion (IdPaciente, IdOdontologo, IdCita, Fecha, PiezaDental, Motivo, Diagnostico, Procedimiento, IdUsuarioRegistro)
+SELECT @Maria, @Quispe, IdCita, @Hace7, '36', N'Dolor en molar inferior',
+       N'Caries profunda con compromiso pulpar', N'Radiografía periapical. Se indica endodoncia.', @IdUsuario
+FROM dbo.Cita WHERE IdPaciente = @Maria AND Fecha = @Hace7;
+
+INSERT INTO dbo.Atencion (IdPaciente, IdOdontologo, IdCita, Fecha, PiezaDental, Motivo, Diagnostico, Procedimiento, IdUsuarioRegistro)
+SELECT @Luis, @Paredes, IdCita, @Hoy, NULL, N'Control mensual de ortodoncia',
+       N'Evolución favorable', N'Cambio de ligas y ajuste de arco superior.', @IdUsuario
+FROM dbo.Cita WHERE IdPaciente = @Luis AND Fecha = @Hoy;
+
+INSERT INTO dbo.PlanTratamiento (IdPaciente, IdOdontologo, Observaciones, IdUsuarioRegistro)
+VALUES (@Maria,   @Quispe,  N'Endodoncia y restauración de la pieza 36', @IdUsuario),
+       (@Joaquin, @Quispe,  N'Implante en pieza 46', @IdUsuario),
+       (@Luis,    @Paredes, N'Tratamiento de ortodoncia', @IdUsuario);
+
+DECLARE @PlanMaria   INT = (SELECT IdPlan FROM dbo.PlanTratamiento WHERE IdPaciente = @Maria);
+DECLARE @PlanJoaquin INT = (SELECT IdPlan FROM dbo.PlanTratamiento WHERE IdPaciente = @Joaquin);
+DECLARE @PlanLuis    INT = (SELECT IdPlan FROM dbo.PlanTratamiento WHERE IdPaciente = @Luis);
+
+INSERT INTO dbo.PlanTratamientoDetalle (IdPlan, IdTratamiento, IdOdontologo, Fecha, PiezaDental, Precio, FirmaPaciente, IdEstadoPlan, IdUsuarioRegistro)
+VALUES (@PlanMaria,   @Radiografia, @Quispe,  @Hace7,  '36',   35.00, 1, 3, @IdUsuario),
+       (@PlanMaria,   @Endodoncia,  @Quispe,  @Hoy,    '36',  450.00, 1, 2, @IdUsuario),
+       (@PlanMaria,   @Resina,      @Quispe,  NULL,    '36',  180.00, 0, 1, @IdUsuario),
+       (@PlanJoaquin, @Implante,    @Quispe,  @Manana, '46', 3500.00, 1, 1, @IdUsuario),
+       (@PlanLuis,    @ControlOrto, @Paredes, @Hoy,    NULL,  250.00, 1, 3, @IdUsuario);
+
+DECLARE @IdPago INT;
+INSERT INTO dbo.Pago (IdPaciente, IdMetodoPago, TipoPago, NumeroOperacion, Total, MontoRecibido, IdUsuarioRegistro)
+VALUES (@Luis, 1, 'T', NULL, 250.00, 300.00, @IdUsuario);
+SET @IdPago = SCOPE_IDENTITY();
+INSERT INTO dbo.PagoDetalle (IdPago, IdPlanDetalle, Monto)
+SELECT @IdPago, IdPlanDetalle, 250.00 FROM dbo.PlanTratamientoDetalle WHERE IdPlan = @PlanLuis;
+
+INSERT INTO dbo.Pago (IdPaciente, IdMetodoPago, TipoPago, NumeroOperacion, Total, MontoRecibido, IdUsuarioRegistro)
+VALUES (@Maria, 3, 'T', '08841523', 35.00, 35.00, @IdUsuario);
+SET @IdPago = SCOPE_IDENTITY();
+INSERT INTO dbo.PagoDetalle (IdPago, IdPlanDetalle, Monto)
+SELECT @IdPago, IdPlanDetalle, 35.00 FROM dbo.PlanTratamientoDetalle
+WHERE IdPlan = @PlanMaria AND IdTratamiento = @Radiografia;
+
+INSERT INTO dbo.Pago (IdPaciente, IdMetodoPago, TipoPago, NumeroOperacion, FechaHora, Total, MontoRecibido, IdUsuarioRegistro)
+VALUES (@Joaquin, 5, 'C', 'TRF-55120', DATEADD(DAY, -7, CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')), 1500.00, 1500.00, @IdUsuario);
+SET @IdPago = SCOPE_IDENTITY();
+INSERT INTO dbo.PagoDetalle (IdPago, IdPlanDetalle, Monto)
+SELECT @IdPago, IdPlanDetalle, 1500.00 FROM dbo.PlanTratamientoDetalle WHERE IdPlan = @PlanJoaquin;
+
+COMMIT TRANSACTION;
+
+PRINT 'Datos de prueba cargados:';
+PRINT '  4 pacientes, 2 odontólogos, 8 citas (4 hoy, 3 mañana), 2 atenciones,';
+PRINT '  3 planes con saldo pendiente (S/ 2 630.00) y 3 pagos (S/ 285.00 cobrado hoy).';
+GO
+
+SET QUOTED_IDENTIFIER ON;
+SET ANSI_NULLS ON;
+GO
+
+IF OBJECT_ID('dbo.CobroPendiente', 'U') IS NULL
+CREATE TABLE dbo.CobroPendiente (
+    Referencia        VARCHAR(64)   NOT NULL CONSTRAINT PK_CobroPendiente PRIMARY KEY,
+    IdPaciente        INT           NOT NULL CONSTRAINT FK_CobroPendiente_Paciente REFERENCES dbo.Paciente (IdPaciente),
+    Monto             DECIMAL(10,2) NOT NULL CONSTRAINT CK_CobroPendiente_Monto CHECK (Monto > 0),
+    TipoPago          CHAR(1)       NOT NULL CONSTRAINT CK_CobroPendiente_Tipo CHECK (TipoPago IN ('T', 'C')),
+    IdUsuarioRegistro INT           NULL,
+    FechaCreacion     DATETIME2(0)  NOT NULL CONSTRAINT DF_CobroPendiente_Fecha DEFAULT (CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'SA Pacific Standard Time')),
+    Estado            VARCHAR(20)   NOT NULL CONSTRAINT DF_CobroPendiente_Estado DEFAULT ('Pendiente')
+                                    CONSTRAINT CK_CobroPendiente_Estado CHECK (Estado IN ('Pendiente', 'Pagado', 'Revisar')),
+    IdPago            INT           NULL CONSTRAINT FK_CobroPendiente_Pago REFERENCES dbo.Pago (IdPago),
+    Observacion       NVARCHAR(300) NULL
+);
+GO
+
+IF OBJECT_ID('dbo.CobroPendienteDetalle', 'U') IS NULL
+CREATE TABLE dbo.CobroPendienteDetalle (
+    Referencia    VARCHAR(64)   NOT NULL CONSTRAINT FK_CobroPendienteDetalle_Cobro REFERENCES dbo.CobroPendiente (Referencia),
+    IdPlanDetalle INT           NOT NULL CONSTRAINT FK_CobroPendienteDetalle_Plan REFERENCES dbo.PlanTratamientoDetalle (IdPlanDetalle),
+    Monto         DECIMAL(10,2) NOT NULL CONSTRAINT CK_CobroPendienteDetalle_Monto CHECK (Monto > 0),
+    CONSTRAINT PK_CobroPendienteDetalle PRIMARY KEY (Referencia, IdPlanDetalle)
+);
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_RegistrarCobroPendiente
+    @Referencia        VARCHAR(64),
+    @IdPaciente        INT,
+    @Monto             DECIMAL(10,2),
+    @TipoPago          CHAR(1),
+    @IdUsuarioRegistro INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.CobroPendiente (Referencia, IdPaciente, Monto, TipoPago, IdUsuarioRegistro)
+    VALUES (@Referencia, @IdPaciente, @Monto, @TipoPago, @IdUsuarioRegistro);
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_RegistrarCobroPendienteDetalle
+    @Referencia    VARCHAR(64),
+    @IdPlanDetalle INT,
+    @Monto         DECIMAL(10,2)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    INSERT INTO dbo.CobroPendienteDetalle (Referencia, IdPlanDetalle, Monto)
+    VALUES (@Referencia, @IdPlanDetalle, @Monto);
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_RegistrarPagoWebhook
+    @Referencia    VARCHAR(64),
+    @IdPagoExterno VARCHAR(30),
+    @MontoPagado   DECIMAL(10,2),
+    @Moneda        CHAR(3),
+    @IdPago        INT OUTPUT,
+    @Resultado     VARCHAR(20) OUTPUT,
+    @Mensaje       NVARCHAR(300) OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    SET @IdPago = NULL;
+    SET @Resultado = NULL;
+    SET @Mensaje = NULL;
+
+    DECLARE @IdPaciente INT, @Monto DECIMAL(10,2), @TipoPago CHAR(1), @IdUsuario INT;
+
+    SELECT @IdPaciente = IdPaciente, @Monto = Monto, @TipoPago = TipoPago, @IdUsuario = IdUsuarioRegistro
+    FROM   dbo.CobroPendiente
+    WHERE  Referencia = @Referencia;
+
+    IF @IdPaciente IS NULL
+    BEGIN
+        SET @Resultado = 'NoEncontrado';
+        SET @Mensaje = N'La referencia no corresponde a ningún cobro de DentoTacna.';
+        RETURN;
+    END
+
+    BEGIN TRANSACTION;
+
+    DECLARE @recurso NVARCHAR(100) = N'DentoTacna_Pago_' + CONVERT(NVARCHAR(10), @IdPaciente);
+    EXEC sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive',
+                       @LockOwner = 'Transaction', @LockTimeout = 10000;
+
+    SELECT @IdPago = IdPago FROM dbo.Pago WHERE ReferenciaPasarela = @Referencia;
+    IF @IdPago IS NOT NULL
+    BEGIN
+        UPDATE dbo.CobroPendiente SET Estado = 'Pagado', IdPago = @IdPago, Observacion = NULL
+        WHERE  Referencia = @Referencia;
+        COMMIT TRANSACTION;
+        SET @Resultado = 'YaRegistrado';
+        SET @Mensaje = N'El pago ya estaba registrado.';
+        RETURN;
+    END
+
+    IF ISNULL(@Moneda, '') <> 'PEN' OR @MontoPagado < @Monto
+        SET @Mensaje = N'El pago no coincide con el cobro (' + ISNULL(@Moneda, N'?') + N' '
+                     + CONVERT(NVARCHAR(20), @MontoPagado) + N' de ' + CONVERT(NVARCHAR(20), @Monto) + N').';
+    ELSE IF EXISTS (SELECT 1
+                    FROM   dbo.CobroPendienteDetalle d
+                    LEFT JOIN dbo.vw_PlanSaldo s ON s.IdPlanDetalle = d.IdPlanDetalle
+                    WHERE  d.Referencia = @Referencia
+                      AND  (s.IdPlanDetalle IS NULL OR s.IdPaciente <> @IdPaciente OR d.Monto > s.Saldo))
+        SET @Mensaje = N'Algún cargo ya no tiene saldo suficiente (quizá se cobró por otro medio).';
+
+    IF @Mensaje IS NOT NULL
+    BEGIN
+        UPDATE dbo.CobroPendiente
+        SET    Estado = 'Revisar',
+               Observacion = LEFT(@Mensaje + N' Operación Mercado Pago N.° ' + ISNULL(@IdPagoExterno, N'?'), 300)
+        WHERE  Referencia = @Referencia;
+        COMMIT TRANSACTION;
+        SET @Resultado = 'Revisar';
+        RETURN;
+    END
+
+    INSERT INTO dbo.Pago (IdPaciente, IdMetodoPago, TipoPago, NumeroOperacion, Total,
+                          MontoRecibido, IdUsuarioRegistro, ReferenciaPasarela)
+    VALUES (@IdPaciente, 6, @TipoPago, @IdPagoExterno, @Monto,
+            @Monto, @IdUsuario, @Referencia);
+
+    SET @IdPago = SCOPE_IDENTITY();
+
+    INSERT INTO dbo.PagoDetalle (IdPago, IdPlanDetalle, Monto)
+    SELECT @IdPago, IdPlanDetalle, Monto
+    FROM   dbo.CobroPendienteDetalle
+    WHERE  Referencia = @Referencia;
+
+    UPDATE dbo.CobroPendiente SET Estado = 'Pagado', IdPago = @IdPago, Observacion = NULL
+    WHERE  Referencia = @Referencia;
+
+    COMMIT TRANSACTION;
+
+    SET @Resultado = 'Registrado';
+    SET @Mensaje = N'Pago registrado con recibo R-' + RIGHT('000000' + CONVERT(VARCHAR(10), @IdPago), 6);
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.USP_CobrosPorRevisar
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT  c.Referencia, c.FechaCreacion, p.Nombres + N' ' + p.Apellidos AS Paciente,
+            c.Monto, c.Observacion
+    FROM    dbo.CobroPendiente c
+    JOIN    dbo.Paciente p ON p.IdPaciente = c.IdPaciente
+    WHERE   c.Estado = 'Revisar'
+    ORDER BY c.FechaCreacion DESC;
+END
+GO
+
+SET NOCOUNT ON;
+SELECT  DB_NAME()                                                        AS BaseDeDatos,
+        (SELECT COUNT(*) FROM sys.tables)                                AS Tablas,
+        (SELECT COUNT(*) FROM sys.views)                                 AS Vistas,
+        (SELECT COUNT(*) FROM sys.procedures)                            AS Procedimientos,
+        (SELECT COUNT(*) FROM dbo.Usuario)                               AS Usuarios,
+        (SELECT COUNT(*) FROM dbo.MetodoPago)                            AS MetodosPago,
+        (SELECT COUNT(*) FROM dbo.Paciente)                              AS Pacientes,
+        (SELECT COUNT(*) FROM dbo.Cita)                                  AS Citas,
+        (SELECT COUNT(*) FROM dbo.Pago)                                  AS Pagos;
+PRINT 'Base ' + DB_NAME() + ' lista. Ingrese con Jesus / jesus123 (Administrador).';
+GO

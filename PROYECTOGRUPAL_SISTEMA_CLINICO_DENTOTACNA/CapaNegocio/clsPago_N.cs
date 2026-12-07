@@ -163,6 +163,7 @@ namespace CapaNegocio
             string titulo = "Clínica DentoTacna - " + (conceptos.Length > 100 ? conceptos.Substring(0, 100) + "…" : conceptos);
 
             cobro.link = await mercadoPago.CrearLinkAsync(titulo, monto, cobro.referencia, cobro.venceEn);
+            objPago.mtdRegistrarCobroPendiente(cobro, SesionUsuario.Actual?.IdUsuario);
             return cobro;
         }
 
