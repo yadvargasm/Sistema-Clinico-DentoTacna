@@ -13,25 +13,28 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
     public partial class frmPrincipal : Form
     {
+        // color del texto del menú lateral
         private readonly Color colorTextoMenu = Color.FromArgb(235, 248, 248);
 
+        // módulo abierto dentro del panel y los íconos del menú (blancos y verdes)
         private Form formularioActual;
         private readonly Dictionary<Guna2Button, Image> iconosBlancos = new Dictionary<Guna2Button, Image>();
         private readonly Dictionary<Guna2Button, Image> iconosVerdes = new Dictionary<Guna2Button, Image>();
 
+        // capa de negocio del panel y la cita del recuadro "Próximo paciente"
         private readonly clsPanel_N negocioPanel = new clsPanel_N();
         private readonly clsPaciente_N negocioPaciente = new clsPaciente_N();
-        /// <summary>Cita del recuadro "Próximo paciente" (null = no queda nadie hoy).</summary>
         private clsCita proximaCita;
 
-        /// <summary>true si el usuario pulsó "Salir" (vuelve al login); false si cerró la ventana.</summary>
+        // true si el usuario pulsó "Salir" (vuelve al login)
         public bool CerroSesion { get; private set; }
 
-        /// <summary>Usuario que inició sesión (validado en frmLogin contra dbo.Usuario).</summary>
+        // usuario que inició sesión
         private readonly SesionUsuario sesion;
 
         public frmPrincipal(SesionUsuario sesion)
         {
+            // prepara el menú, muestra los datos del usuario y carga el panel principal
             this.sesion = sesion;
             InitializeComponent();
             Tema.Aplicar(this);
@@ -51,23 +54,18 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             Tema.Aviso(this, "Bienvenido(a), " + sesion.Nombre);
         }
 
-        // ------------------------------------------------------- Permisos por rol
-
-        /// <summary>Oculta lo que el rol no puede usar (traído de la rama de Jesús).</summary>
         private void ConfigurarMenuPorRol()
         {
+            // oculta los módulos que el rol del usuario no puede usar
             btnPagos.Visible = PuedeAbrir(btnPagos);
             btnAsistente.Visible = PuedeAbrir(btnAsistente);
             btnMantenimiento.Visible = PuedeAbrir(btnMantenimiento);
             pnlSepMenu.Visible = PuedeAbrir(btnMantenimiento);
         }
 
-        /// <summary>
-        /// Mantenimiento: solo Administrador. Asistente: Administrador y Odontólogo.
-        /// Pagos (y "Cobrar"): Administrador y Recepcionista. Lo demás: todos.
-        /// </summary>
         private bool PuedeAbrir(Guna2Button boton)
         {
+            // permisos: Mantenimiento solo Administrador; Asistente Administrador y Odontólogo; Pagos Administrador y Recepcionista
             RolUsuario rol = sesion.Rol;
             if (boton == btnMantenimiento)
                 return rol == RolUsuario.Administrador;
@@ -78,8 +76,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return true;
         }
 
-        // ---------------------------------------------------------------- Menú
-
+        // botones del menú lateral
         private Guna2Button[] BotonesMenu
         {
             get { return new[] { btnInicio, btnCitas, btnPacientes, btnPagos, btnAsistente, btnMantenimiento }; }
@@ -87,7 +84,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void PrepararMenu()
         {
-            // Los íconos del menú son blancos; el botón activo (fondo blanco) usa la versión verde azulada.
+            // guarda cada ícono en blanco y en verde para el botón activo
             foreach (var b in BotonesMenu)
             {
                 iconosBlancos[b] = b.Image;
@@ -97,6 +94,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void MarcarBotonActivo(Guna2Button activo)
         {
+            // resalta el botón del módulo abierto
             foreach (var b in BotonesMenu)
             {
                 bool esActivo = b == activo;
@@ -109,16 +107,16 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        /// <summary>Muestra un módulo dentro del área de contenido (sin tapar el menú ni la barra de estado).</summary>
         private void AbrirFormulario(Form formulario, Guna2Button boton)
         {
-            // Segunda barrera: aunque se llegue por otro botón (Cobrar, doble clic…), el rol manda.
+            // abre un módulo dentro del área de contenido, si el rol lo permite
             if (!PuedeAbrir(boton))
             {
                 formulario.Dispose();
                 Tema.Aviso(this, "Su rol no tiene acceso a este módulo");
                 return;
             }
+            // cerrar el módulo anterior y mostrar el nuevo sin bordes, ocupando el área
             CerrarFormularioActual();
 
             formulario.TopLevel = false;
@@ -137,6 +135,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void CerrarFormularioActual()
         {
+            // cierra el módulo abierto y vuelve a mostrar el panel
             if (formularioActual != null)
             {
                 formularioActual.Close();
@@ -147,15 +146,16 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             lblEstadoFormulario.Text = "Formulario: frmPrincipal";
         }
 
-        /// <summary>Vuelve al panel y relee la BD (puede haber cambios hechos en Citas, Pacientes o Pagos).</summary>
         private void IrAlPanel()
         {
+            // vuelve al panel y recarga los datos si se venía de otro módulo
             bool veniaDeOtroModulo = formularioActual != null;
             CerrarFormularioActual();
             MarcarBotonActivo(btnInicio);
             if (veniaDeOtroModulo) CargarPanelPrincipal();
         }
 
+        // botones del menú: cada uno abre su módulo
         private void btnInicio_Click(object sender, EventArgs e) { IrAlPanel(); }
         private void btnCitas_Click(object sender, EventArgs e) { AbrirFormulario(new frmCitas(), btnCitas); }
         private void btnPacientes_Click(object sender, EventArgs e) { AbrirFormulario(new frmPacientes(), btnPacientes); }
@@ -165,18 +165,19 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnCerrarSesion_Click(object sender, EventArgs e)
         {
+            // cierra la sesión y vuelve al login
             CerroSesion = true;
             Close();
         }
 
-        // ------------------------------------------------------- Barra superior
-
+        // accesos rápidos del panel
         private void btnNuevaCita_Click(object sender, EventArgs e) { AbrirFormulario(new frmCitas(), btnCitas); }
         private void btnNuevoPaciente_Click(object sender, EventArgs e) { AbrirFormulario(new frmPacientes(), btnPacientes); }
         private void btnRecordatorios_Click(object sender, EventArgs e) { IrAlPanel(); }
 
         private void btnActualizar_Click(object sender, EventArgs e)
         {
+            // recarga el panel con los datos de la BD
             CerrarFormularioActual();
             MarcarBotonActivo(btnInicio);
             if (CargarPanelPrincipal()) Tema.Aviso(this, "Datos actualizados");
@@ -184,15 +185,15 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void txtBuscarPaciente_KeyDown(object sender, KeyEventArgs e)
         {
+            // al presionar Enter busca el paciente en el módulo Pacientes
             if (e.KeyCode != Keys.Enter) return;
             e.SuppressKeyPress = true;
             AbrirFormulario(new frmPacientes(txtBuscarPaciente.Text.Trim()), btnPacientes);
         }
 
-        // ------------------------------------------------------ Panel principal
-
         private void PrepararTablas()
         {
+            // colores de las etiquetas de estado y el botón "Avisar" de los recordatorios
             Tema.PintarEtiquetas(dgvCitas, "colEstado");
             Tema.PintarEtiquetas(dgvRecordatorios, "colRRecordatorio");
             dgvRecordatorios.CellPainting += PintarBotonAvisar;
@@ -204,14 +205,15 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             };
         }
 
-        /// <summary>Lee de la BD los indicadores, las citas de hoy, los recordatorios de mañana y el próximo paciente.</summary>
         private bool CargarPanelPrincipal()
         {
+            // lee de la BD los indicadores, las citas de hoy, los recordatorios y el próximo paciente
             DateTime hoy = DateTime.Today;
             lblFecha.Text = Tema.FechaLarga(hoy);
             lblEstadoFecha.Text = hoy.ToString("ddd dd/MM/yyyy", new CultureInfo("es-PE"));
             lblAvisoDia.Left = lblAvisoDiaTitulo.Right + 2;
 
+            // traer los datos desde la capa de negocio
             clsIndicadoresPanel indicadores;
             List<clsCita> citasHoy, recordatorios;
             try
@@ -230,17 +232,18 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             lblEstadoConexion.Text = "Conectado a SQL Server · DentoTacnaDB";
 
+            // se mantiene la cita elegida; si no hay, se elige la del próximo paciente
             int seleccionada = dgvCitas.CurrentRow != null && dgvCitas.CurrentRow.Tag is clsCita
                                ? ((clsCita)dgvCitas.CurrentRow.Tag).idCita : 0;
             proximaCita = clsPanel_N.mtdProximaCita(citasHoy, DateTime.Now);
 
+            // llenar la tabla de citas de hoy
             dgvCitas.Rows.Clear();
             foreach (clsCita c in citasHoy)
             {
                 int i = dgvCitas.Rows.Add(c.hora.ToString(@"hh\:mm"), c.paciente, c.tratamiento, c.odontologo, c.estado);
                 dgvCitas.Rows[i].Tag = c;
             }
-            // Queda elegida la cita que ya estaba elegida; si no, la del próximo paciente.
             int elegir = seleccionada != 0 ? seleccionada : (proximaCita != null ? proximaCita.idCita : 0);
             dgvCitas.ClearSelection();
             foreach (DataGridViewRow f in dgvCitas.Rows)
@@ -248,6 +251,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 if (((clsCita)f.Tag).idCita == elegir) { dgvCitas.CurrentCell = f.Cells[0]; break; }
             }
 
+            // llenar la tabla de recordatorios de mañana (solo las pendientes tienen "Avisar")
             dgvRecordatorios.Rows.Clear();
             foreach (clsCita c in recordatorios)
             {
@@ -257,6 +261,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             dgvRecordatorios.ClearSelection();
 
+            // mostrar los indicadores y el recuadro del próximo paciente
             MostrarIndicadores(indicadores);
             MostrarProximoPaciente();
             return true;
@@ -264,6 +269,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void MostrarIndicadores(clsIndicadoresPanel k)
         {
+            // muestra los indicadores del día y el aviso del día
             lblTotalCitas.Text = k.citasHoy.ToString();
             lblTextoCitas.Text = "Citas hoy · " + k.atendidas + (k.atendidas == 1 ? " atendida" : " atendidas");
             lblTotalManana.Text = k.citasManana.ToString();
@@ -271,6 +277,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             lblCobradoHoy.Text = Tema.Dinero(k.cobradoHoy);
             lblSaldos.Text = Tema.Dinero(k.saldosPendientes);
 
+            // aviso con los pacientes de hoy, los que no confirman y los recordatorios pendientes
             lblAvisoDia.Text = (k.citasHoy == 0 ? "hoy no hay citas registradas." :
                                 "hoy vienen " + k.citasHoy + (k.citasHoy == 1 ? " paciente. " : " pacientes. ") +
                                 k.sinConfirmar + (k.sinConfirmar == 1 ? " aún no confirma su cita" : " aún no confirman su cita") + ".") +
@@ -282,11 +289,12 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             lblBadgeRecordatorios.Visible = k.recordatoriosPendientes > 0;
         }
 
-        /// <summary>Llena el recuadro "Próximo paciente" con la ficha y el resumen (alertas, saldo, consentimiento).</summary>
         private void MostrarProximoPaciente()
         {
+            // llena el recuadro "Próximo paciente" con su ficha y su resumen
             clsPaciente p = null;
             clsResumenPaciente r = null;
+            // traer la ficha y el resumen (alertas, saldo, consentimiento)
             if (proximaCita != null)
             {
                 try
@@ -296,35 +304,39 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 }
                 catch (Exception)
                 {
-                    p = null;   // el resto del panel ya cargó; el recuadro queda vacío
+                    p = null;
                 }
             }
 
+            // si no queda nadie hoy, se ocultan los datos del recuadro
             bool hay = p != null && r != null;
             foreach (Control c in new Control[] { pnlAvatarProximo, lblProximoHistoria, pnlAlertaProximo, lblPxHora, lblProximoHora,
                                                   lblPxOdontologo, lblProximoOdontologo, lblPxTratamiento, lblProximoTratamiento,
                                                   lblPxPrograma, tagPrograma, lblPxConsentimiento, tagConsentimiento,
                                                   lblPxSaldo, lblProximoSaldo, btnAbrirFicha, btnCobrar })
                 c.Visible = hay;
-            btnCobrar.Visible = hay && PuedeAbrir(btnPagos);   // "Cobrar" abre Pagos: mismo permiso
+            btnCobrar.Visible = hay && PuedeAbrir(btnPagos);
             if (!hay)
             {
                 lblProximoNombre.Text = "No hay más pacientes hoy";
                 return;
             }
 
+            // datos del paciente: nombre, historia, documento y edad
             lblProximoTitulo.Text = proximaCita.idEstadoCita == clsPanel_N.EnConsulta ? "En consulta" : "Próximo paciente";
             lblAvatarProximo.Text = Iniciales(p.nombres, p.apellidos);
             lblProximoNombre.Text = p.nombres + " " + p.apellidos;
             int? edad = p.Edad(DateTime.Today);
             lblProximoHistoria.Text = p.numeroHistoria + " · DNI " + p.numeroDocumento + (edad.HasValue ? " · " + edad + (edad == 1 ? " año" : " años") : "");
 
+            // alertas médicas de la anamnesis
             string alertas = string.IsNullOrWhiteSpace(r.alertas) ? "" : r.alertas;
             if (!string.IsNullOrWhiteSpace(p.anamnesisOtros))
                 alertas += (alertas == "" ? "" : " · ") + p.anamnesisOtros.Trim();
             pnlAlertaProximo.Visible = alertas != "";
             lblAlertaProximo.Text = "Alertas de la anamnesis: " + alertas + ".";
 
+            // datos de la cita, programa, consentimiento y saldo
             lblProximoHora.Text = proximaCita.hora.ToString(@"hh\:mm");
             lblProximoOdontologo.Text = proximaCita.odontologo;
             lblProximoTratamiento.Text = proximaCita.tratamiento;
@@ -337,6 +349,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private static void Etiqueta(Guna2Button tag, string texto)
         {
+            // pinta una etiqueta con el color según su texto
             Color fg, bg;
             Tema.ColorEtiqueta(texto, out fg, out bg);
             tag.Text = texto;
@@ -346,21 +359,20 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private static string Iniciales(string nombres, string apellidos)
         {
+            // iniciales del nombre para el avatar
             string n = (nombres ?? "").Trim(), a = (apellidos ?? "").Trim();
             return ((n.Length > 0 ? n.Substring(0, 1) : "") + (a.Length > 0 ? a.Substring(0, 1) : "")).ToUpperInvariant();
         }
 
         private clsCita CitaSeleccionada()
         {
+            // cita elegida en la tabla de citas de hoy
             return dgvCitas.CurrentRow != null ? dgvCitas.CurrentRow.Tag as clsCita : null;
         }
 
-        /// <summary>
-        /// Abre la ficha en Evolución con la cita elegida: ahí se escribe el diagnóstico y, al guardar,
-        /// la cita queda Atendida (la atención y el estado se guardan juntos).
-        /// </summary>
         private void btnMarcarAtendida_Click(object sender, EventArgs e)
         {
+            // abre la ficha del paciente en Evolución para registrar la atención de la cita
             clsCita c = CitaSeleccionada();
             if (c == null)
             {
@@ -375,16 +387,18 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             AbrirFormulario(new frmPacientes(c.idPaciente, c.idCita), btnPacientes);
         }
 
+        // abre la cita en el módulo Citas para reprogramarla
         private void btnReprogramar_Click(object sender, EventArgs e) { AbrirCita(CitaSeleccionada()); }
 
         private void dgvCitas_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
+            // doble clic en una cita: la abre en el módulo Citas
             if (e.RowIndex >= 0) AbrirCita(dgvCitas.Rows[e.RowIndex].Tag as clsCita);
         }
 
-        /// <summary>Abre Citas en la fecha de la cita y con ella seleccionada.</summary>
         private void AbrirCita(clsCita c)
         {
+            // abre Citas en la fecha de la cita y con ella seleccionada
             if (c == null)
             {
                 Tema.Aviso(this, "Seleccione una cita de la tabla");
@@ -395,17 +409,17 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnAbrirFicha_Click(object sender, EventArgs e)
         {
+            // abre la ficha del próximo paciente
             if (proximaCita == null) return;
             AbrirFormulario(new frmPacientes(proximaCita.idPaciente, 0), btnPacientes);
         }
 
-        // "Cobrar" abre Pagos con el próximo paciente ya elegido.
+        // abre Pagos con el próximo paciente ya elegido
         private void btnCobrar_Click(object sender, EventArgs e) { AbrirFormulario(new frmPagos(proximaCita != null ? proximaCita.idPaciente : 0), btnPagos); }
-
-        // ------------------------------------------- Recordatorios (WhatsApp)
 
         private void PintarBotonAvisar(object sender, DataGridViewCellPaintingEventArgs e)
         {
+            // dibuja el botón "Avisar" dentro de la tabla de recordatorios
             if (e.RowIndex < 0 || e.ColumnIndex != colRAvisar.Index) return;
             e.PaintBackground(e.CellBounds, true);
             if (Convert.ToString(e.Value) == "")
@@ -432,17 +446,15 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             e.Handled = true;
         }
 
-        /// <summary>
-        /// Abre WhatsApp con el recordatorio listo. Como el envío lo hace la recepcionista en WhatsApp,
-        /// se le pregunta si lo envió y solo entonces se guarda en la BD.
-        /// </summary>
         private void dgvRecordatorios_CellClick(object sender, DataGridViewCellEventArgs e)
         {
+            // envía el recordatorio por WhatsApp y lo marca como enviado
             if (e.RowIndex < 0 || e.ColumnIndex != colRAvisar.Index) return;
             DataGridViewRow fila = dgvRecordatorios.Rows[e.RowIndex];
             clsCita c = fila.Tag as clsCita;
             if (c == null || Convert.ToString(fila.Cells[colRAvisar.Index].Value) == "") return;
 
+            // validar el teléfono del paciente
             string numero = clsPanel_N.mtdNumeroWhatsApp(c.telefono);
             if (numero == null)
             {
@@ -453,6 +465,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             try
             {
+                // abrir WhatsApp con el mensaje listo
                 Process.Start("https://wa.me/" + numero + "?text=" + Uri.EscapeDataString(clsPanel_N.mtdMensajeRecordatorio(c)));
             }
             catch (Exception ex)
@@ -461,10 +474,12 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
+            // como el envío lo hace la recepcionista, se pregunta si lo envió
             if (MessageBox.Show("¿Se envió el recordatorio a " + c.paciente + " por WhatsApp?", "DentoTacna",
                                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
+            // guardar en la BD que se envió y recargar el panel
             string mensaje;
             try
             {

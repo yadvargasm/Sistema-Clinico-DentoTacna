@@ -2,11 +2,10 @@
 
 namespace CapaEntidad
 {
-    /// <summary>Una cita de la agenda (tabla dbo.Cita; al listar trae también los nombres de vw_Citas).</summary>
+    // datos de una cita, tal como se guardan en la tabla Cita
     public class clsCita
     {
         public int idCita { get; set; }
-        /// <summary>Quién la registró (dbo.Usuario); lo llena la Capa de Negocio con SesionUsuario.Actual.</summary>
         public int? idUsuarioRegistro { get; set; }
         public int idPaciente { get; set; }
         public int idOdontologo { get; set; }
@@ -19,7 +18,7 @@ namespace CapaEntidad
         public bool recordarDiaAntes { get; set; }
         public bool mostrarEnPanel { get; set; }
 
-        // Solo lectura (vienen del JOIN al listar).
+        // datos que vienen de la vista vw_Citas para mostrar en la grilla
         public string numeroHistoria { get; set; }
         public string paciente { get; set; }
         public string telefono { get; set; }
@@ -27,26 +26,25 @@ namespace CapaEntidad
         public int duracionMin { get; set; }
         public string odontologo { get; set; }
         public string estado { get; set; }
-        /// <summary>"Pendiente", "Enviado" o "No aplica".</summary>
         public string recordatorio { get; set; }
 
-        /// <summary>Fecha y hora juntas.</summary>
+        // fecha y hora juntas de la cita
         public DateTime Inicio
         {
             get { return fecha.Date + hora; }
         }
     }
 
-    /// <summary>Un estado de cita (tabla dbo.EstadoCita).</summary>
+    // estados de una cita (Programada, Confirmada, Atendida, Cancelada...)
     public class clsEstadoCita
     {
+        // ids fijos de los estados que se usan en las reglas
         public const int Programada = 1;
         public const int Atendida = 5;
         public const int Cancelada = 6;
 
         public int idEstadoCita { get; set; }
         public string nombre { get; set; }
-        /// <summary>false = la cita libera el horario (Cancelada).</summary>
         public bool ocupaHorario { get; set; }
 
         public override string ToString() { return nombre; }

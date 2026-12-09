@@ -3,24 +3,17 @@ using CapaEntidad;
 
 namespace CapaNegocio
 {
-    /// <summary>
-    /// Un modelo de IA que responde preguntas usando las consultas de solo lectura de clsAsistente_N.
-    /// Hoy hay una implementación (ProveedorClaude). Si algún día se cambia de proveedor,
-    /// basta con escribir otra clase que cumpla esta interfaz.
-    /// </summary>
+    // contrato que debe cumplir cualquier IA del asistente (hoy solo ProveedorClaude);
+    // si algún día se cambia de proveedor, basta con crear otra clase con estos métodos
     public interface IProveedorIA
     {
-        /// <summary>Nombre para mostrar en el formulario (ej. "Claude Haiku 5.5").</summary>
+        // nombre que se muestra en el formulario, ej. "Claude Haiku 5.5"
         string Nombre { get; }
 
-        /// <summary>
-        /// Responde una pregunta recordando las anteriores de la conversación.
-        /// Lanza las excepciones del proveedor (sin internet, API key inválida...) para que
-        /// clsAsistente_N pase al modo de palabras clave.
-        /// </summary>
+        // responde una pregunta recordando las anteriores de la conversación
         Task<clsRespuestaAsistente> ResponderAsync(string pregunta);
 
-        /// <summary>Olvida la conversación (botón "Borrar conversación").</summary>
+        // olvida la conversación (botón "Borrar conversación")
         void Reiniciar();
     }
 }

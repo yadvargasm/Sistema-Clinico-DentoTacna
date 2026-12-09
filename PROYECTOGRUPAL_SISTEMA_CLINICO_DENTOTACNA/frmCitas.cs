@@ -8,25 +8,27 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
     public partial class frmCitas : Form
     {
+        // textos de la primera opción de los filtros
         private const string TodosOdontologos = "Todos los odontólogos";
         private const string TodosEstados = "Todos los estados";
 
+        // objetos de la capa de negocio que usa el formulario
         private readonly clsCita_N negocioCita = new clsCita_N();
         private readonly clsPaciente_N negocioPaciente = new clsPaciente_N();
         private readonly clsOdontologo_N negocioOdontologo = new clsOdontologo_N();
         private readonly clsTratamiento_N negocioTratamiento = new clsTratamiento_N();
 
-        /// <summary>La cita que se está editando tal como está en la BD (null = cita nueva).</summary>
+        // cita que se está editando (null = cita nueva)
         private clsCita citaActual;
         private bool cargando;
 
         public frmCitas()
         {
+            // aplica el diseño, deja el filtro en la fecha de hoy y carga los combos y las citas
             InitializeComponent();
             Tema.Aplicar(this);
             Tema.PintarEtiquetas(dgvCitas, "colEstado", "colRecordatorio");
 
-            // Sin marcar = todas las fechas.
             dtpFiltroFecha.ShowCheckBox = true;
             dtpFiltroFecha.Checked = true;
             dtpFiltroFecha.Value = DateTime.Today;
@@ -35,18 +37,17 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             if (CargarCombos()) CargarCitas(0);
         }
 
-        /// <summary>Abre Citas en la fecha indicada y con esa cita seleccionada (lo usa el panel principal).</summary>
         public frmCitas(DateTime fecha, int idCita) : this()
         {
+            // abre Citas en una fecha y con una cita seleccionada (lo usa el panel principal)
             dtpFiltroFecha.Checked = true;
             dtpFiltroFecha.Value = fecha.Date;
             CargarCitas(idCita);
         }
 
-        // ---------------------------------------------------------------- Carga
-
         private bool CargarCombos()
         {
+            // llena los combos de pacientes, odontólogos, tratamientos y estados
             List<clsPaciente> pacientes;
             List<clsOdontologo> odontologos;
             List<clsTratamiento> tratamientos;
@@ -64,6 +65,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return false;
             }
 
+            // combos del formulario: solo odontólogos activos para nuevas citas
             foreach (clsPaciente p in pacientes) cboPaciente.Items.Add(p);
             foreach (clsOdontologo o in odontologos)
             {
@@ -72,7 +74,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             foreach (clsTratamiento t in tratamientos) cboTratamiento.Items.Add(t);
             foreach (clsEstadoCita e in estados) cboEstado.Items.Add(e);
 
-            // Los filtros incluyen a los odontólogos inactivos para poder ver sus citas antiguas.
+            // combos de filtro: incluyen a los odontólogos inactivos para ver sus citas antiguas
             cboFiltroOdontologo.Items.Add(TodosOdontologos);
             foreach (clsOdontologo o in odontologos) cboFiltroOdontologo.Items.Add(o);
             cboFiltroEstado.Items.Add(TodosEstados);
@@ -82,9 +84,10 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return true;
         }
 
-        /// <summary>Lee las citas con los filtros actuales y deja seleccionada la de <paramref name="idSeleccionar"/>.</summary>
         private void CargarCitas(int idSeleccionar)
         {
+            // lee las citas con los filtros elegidos y las muestra en la grilla
+            // leer los filtros (fecha sin marcar = todas las fechas)
             DateTime? fecha = dtpFiltroFecha.Checked ? dtpFiltroFecha.Value.Date : (DateTime?)null;
             int? idOdontologo = (cboFiltroOdontologo.SelectedItem as clsOdontologo)?.idOdontologo;
             int? idEstado = (cboFiltroEstado.SelectedItem as clsEstadoCita)?.idEstadoCita;
@@ -100,6 +103,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
+            // llenar la grilla y dejar seleccionada la cita indicada
             cargando = true;
             dgvCitas.Rows.Clear();
             DataGridViewRow seleccionar = null;
@@ -113,15 +117,18 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             if (seleccionar != null) dgvCitas.CurrentCell = seleccionar.Cells[0];
             cargando = false;
 
+            // mostrar el total y la cita seleccionada en el formulario
             lblRegistros.Text = citas.Count + (citas.Count == 1 ? " registro" : " registros");
             if (seleccionar != null) MostrarCita((clsCita)seleccionar.Tag);
             else LimpiarFormulario();
         }
 
+        // vuelve a cargar las citas con los filtros
         private void btnBuscar_Click(object sender, EventArgs e) { CargarCitas(0); }
 
         private void dgvCitas_SelectionChanged(object sender, EventArgs e)
         {
+            // al elegir una fila se muestran sus datos en el formulario
             if (cargando || dgvCitas.CurrentRow == null) return;
             clsCita c = dgvCitas.CurrentRow.Tag as clsCita;
             if (c != null) MostrarCita(c);
@@ -129,13 +136,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void dgvCitas_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
+            // doble clic: lleva el cursor al formulario para editar
             if (e.RowIndex >= 0) cboPaciente.Focus();
         }
 
-        // ----------------------------------------------------------- Formulario
-
         private void MostrarCita(clsCita c)
         {
+            // pasa los datos de la cita a los controles del formulario
             citaActual = c;
             Seleccionar<clsPaciente>(cboPaciente, p => p.idPaciente == c.idPaciente);
             Seleccionar<clsOdontologo>(cboOdontologo, o => o.idOdontologo == c.idOdontologo);
@@ -146,18 +153,20 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             chkRecordarDiaAntes.Checked = c.recordarDiaAntes;
             chkMostrarPanel.Checked = c.mostrarEnPanel;
             txtObservaciones.Text = c.observaciones;
+            // solo se puede cancelar si no está atendida ni cancelada
             btnEliminar.Enabled = c.idEstadoCita != clsEstadoCita.Atendida && c.idEstadoCita != clsEstadoCita.Cancelada;
         }
 
         private void LimpiarFormulario()
         {
+            // deja el formulario listo para una cita nueva
             citaActual = null;
             cboPaciente.SelectedIndex = -1;
             cboOdontologo.SelectedIndex = -1;
             cboTratamiento.SelectedIndex = -1;
             Seleccionar<clsEstadoCita>(cboEstado, s => s.idEstadoCita == clsEstadoCita.Programada);
 
-            // Próxima hora en punto (mínimo 09:00) para no proponer una hora que ya pasó.
+            // propone la próxima hora en punto (mínimo 09:00)
             DateTime hora = DateTime.Today.AddHours(Math.Max(9, DateTime.Now.Hour + 1));
             dtpFecha.Value = hora.Date;
             dtpHora.Value = hora;
@@ -169,6 +178,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private static void Seleccionar<T>(ComboBox combo, Func<T, bool> coincide) where T : class
         {
+            // selecciona en el combo el elemento que cumple la condición
             combo.SelectedIndex = -1;
             for (int i = 0; i < combo.Items.Count; i++)
             {
@@ -183,6 +193,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnNuevo_Click(object sender, EventArgs e)
         {
+            // quita la selección de la grilla y limpia el formulario
             cargando = true;
             dgvCitas.ClearSelection();
             dgvCitas.CurrentCell = null;
@@ -191,15 +202,15 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             cboPaciente.Focus();
         }
 
-        // ------------------------------------------------------------- Acciones
-
         private void btnGuardar_Click(object sender, EventArgs e)
         {
+            // registra o actualiza la cita con los datos del formulario
             clsPaciente paciente = cboPaciente.SelectedItem as clsPaciente;
             clsOdontologo odontologo = cboOdontologo.SelectedItem as clsOdontologo;
             clsTratamiento tratamiento = cboTratamiento.SelectedItem as clsTratamiento;
             clsEstadoCita estado = cboEstado.SelectedItem as clsEstadoCita;
 
+            // armar la cita con lo que se eligió en el formulario
             var c = new clsCita
             {
                 idCita = citaActual != null ? citaActual.idCita : 0,
@@ -207,7 +218,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 idOdontologo = odontologo != null ? odontologo.idOdontologo : 0,
                 idTratamiento = tratamiento != null ? tratamiento.idTratamiento : 0,
                 idEstadoCita = estado != null ? estado.idEstadoCita : 0,
-                piezaDental = citaActual != null ? citaActual.piezaDental : null,   // el formulario aún no tiene campo de pieza
+                piezaDental = citaActual != null ? citaActual.piezaDental : null,
                 fecha = dtpFecha.Value.Date,
                 hora = dtpHora.Value.TimeOfDay,
                 observaciones = txtObservaciones.Text,
@@ -215,6 +226,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 mostrarEnPanel = chkMostrarPanel.Checked,
             };
 
+            // si cambió la fecha u hora, se pide confirmar la reprogramación
             bool reprograma = clsCita_N.EsReprogramacion(c, citaActual);
             if (reprograma && MessageBox.Show(
                     "¿Reprogramar la cita N.° " + c.idCita + " del " + citaActual.Inicio.ToString("dd/MM/yyyy HH:mm") +
@@ -222,6 +234,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                     "DentoTacna", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
+            // guardar con la capa de negocio; si no pasa una regla se muestra el motivo
             bool nueva = c.idCita == 0;
             string mensaje;
             try
@@ -238,14 +251,15 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
+            // recargar la grilla con la cita guardada seleccionada
             MostrarEnFiltros(c);
             CargarCitas(c.idCita);
             Tema.Aviso(this, nueva ? "Cita N.° " + c.idCita + " registrada" : reprograma ? "Cita reprogramada" : "Cita actualizada");
         }
 
-        /// <summary>btnEliminar ahora cancela: la cita no se borra, queda en el historial y libera el horario.</summary>
         private void btnEliminar_Click(object sender, EventArgs e)
         {
+            // cancela la cita (no se borra) después de confirmar
             if (citaActual == null) return;
             if (MessageBox.Show("¿Cancelar la cita N.° " + citaActual.idCita + " de " + citaActual.paciente + " (" +
                                 citaActual.Inicio.ToString("dd/MM/yyyy HH:mm") + ")?\n\nEl horario quedará libre.",
@@ -267,15 +281,16 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
+            // recargar la grilla para ver la cita como "Cancelada"
             int id = citaActual.idCita;
             if (cboFiltroEstado.SelectedItem is clsEstadoCita) cboFiltroEstado.SelectedIndex = 0;
             CargarCitas(id);
             Tema.Aviso(this, "Cita cancelada");
         }
 
-        /// <summary>Ajusta los filtros para que la cita recién guardada quede a la vista.</summary>
         private void MostrarEnFiltros(clsCita c)
         {
+            // ajusta los filtros para que la cita guardada se vea en la grilla
             if (dtpFiltroFecha.Checked) dtpFiltroFecha.Value = c.fecha.Date;
             clsOdontologo o = cboFiltroOdontologo.SelectedItem as clsOdontologo;
             if (o != null && o.idOdontologo != c.idOdontologo) cboFiltroOdontologo.SelectedIndex = 0;
@@ -285,6 +300,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void MostrarErrorBD(string accion, Exception ex)
         {
+            // mensaje cuando no se puede conectar con la base de datos
             MessageBox.Show("No se pudo " + accion + ".\n\n" + ex.Message +
                             "\n\nRevise que la base de datos esté creada y la cadena \"DentoTacnaDB\" de App.config.",
                             "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Error);

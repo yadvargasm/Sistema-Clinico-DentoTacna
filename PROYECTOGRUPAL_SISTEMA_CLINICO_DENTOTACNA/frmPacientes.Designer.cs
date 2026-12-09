@@ -266,6 +266,7 @@
             this.txtBuscar.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtBuscar.Location = new System.Drawing.Point(22, 80);
             this.txtBuscar.Name = "txtBuscar";
+            this.txtBuscar.KeyDown += new System.Windows.Forms.KeyEventHandler(this.txtBuscar_KeyDown);
             this.txtBuscar.PlaceholderText = "Nombre, DNI / RUT o historia";
             this.txtBuscar.SelectedText = "";
             this.txtBuscar.Size = new System.Drawing.Size(254, 36);
@@ -312,6 +313,7 @@
             this.cboFiltroPrograma.ItemHeight = 30;
             this.cboFiltroPrograma.Location = new System.Drawing.Point(92, 120);
             this.cboFiltroPrograma.Name = "cboFiltroPrograma";
+            this.cboFiltroPrograma.SelectedIndexChanged += new System.EventHandler(this.cboFiltroPrograma_SelectedIndexChanged);
             this.cboFiltroPrograma.Size = new System.Drawing.Size(230, 36);
             this.cboFiltroPrograma.TabIndex = 5;
             // 
@@ -457,6 +459,7 @@
             this.tabPaciente.ItemSize = new System.Drawing.Size(112, 36);
             this.tabPaciente.Location = new System.Drawing.Point(338, 124);
             this.tabPaciente.Name = "tabPaciente";
+            this.tabPaciente.Selecting += new System.Windows.Forms.TabControlCancelEventHandler(this.tabPaciente_Selecting);
             this.tabPaciente.SelectedIndex = 0;
             this.tabPaciente.Size = new System.Drawing.Size(808, 584);
             this.tabPaciente.TabButtonHoverState.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(214)))), ((int)(((byte)(226)))), ((int)(((byte)(230)))));
@@ -598,7 +601,7 @@
             this.txtDniResponsable.SelectedText = "";
             this.txtDniResponsable.Size = new System.Drawing.Size(200, 36);
             this.txtDniResponsable.TabIndex = 3;
-            this.txtDniResponsable.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.txtDniResponsable_KeyPress);
+            this.txtDniResponsable.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.SoloDigitos_KeyPress);
             // 
             // lblDniResponsable
             // 
@@ -746,7 +749,7 @@
             this.txtTelefono.SelectedText = "";
             this.txtTelefono.Size = new System.Drawing.Size(274, 36);
             this.txtTelefono.TabIndex = 19;
-            this.txtTelefono.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.txtTelefono_KeyPress);
+            this.txtTelefono.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.SoloDigitos_KeyPress);
             // 
             // lblTelefono
             // 
@@ -795,6 +798,7 @@
             this.txtEdad.DefaultText = "";
             this.txtEdad.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtEdad.Location = new System.Drawing.Point(224, 202);
+            this.txtEdad.TabStop = false;
             this.txtEdad.Name = "txtEdad";
             this.txtEdad.PlaceholderText = "";
             this.txtEdad.ReadOnly = true;
@@ -823,7 +827,10 @@
             this.dtpNacimiento.Location = new System.Drawing.Point(16, 202);
             this.dtpNacimiento.MaxDate = new System.DateTime(9998, 12, 31, 0, 0, 0, 0);
             this.dtpNacimiento.MinDate = new System.DateTime(1753, 1, 1, 0, 0, 0, 0);
+            this.dtpNacimiento.ShowCheckBox = true;
             this.dtpNacimiento.Name = "dtpNacimiento";
+            this.dtpNacimiento.CheckedChanged += new System.EventHandler(this.dtpNacimiento_Cambio);
+            this.dtpNacimiento.ValueChanged += new System.EventHandler(this.dtpNacimiento_Cambio);
             this.dtpNacimiento.Size = new System.Drawing.Size(200, 36);
             this.dtpNacimiento.TabIndex = 13;
             this.dtpNacimiento.Value = new System.DateTime(1992, 3, 14, 0, 0, 0, 0);
@@ -919,6 +926,7 @@
             this.txtHistoria.DefaultText = "";
             this.txtHistoria.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtHistoria.Location = new System.Drawing.Point(590, 34);
+            this.txtHistoria.TabStop = false;
             this.txtHistoria.Name = "txtHistoria";
             this.txtHistoria.PlaceholderText = "";
             this.txtHistoria.ReadOnly = true;
@@ -993,6 +1001,7 @@
             this.cboTipoDoc.ItemHeight = 30;
             this.cboTipoDoc.Location = new System.Drawing.Point(16, 34);
             this.cboTipoDoc.Name = "cboTipoDoc";
+            this.cboTipoDoc.SelectedIndexChanged += new System.EventHandler(this.cboTipoDoc_SelectedIndexChanged);
             this.cboTipoDoc.Size = new System.Drawing.Size(190, 36);
             this.cboTipoDoc.TabIndex = 1;
             // 
@@ -1058,7 +1067,9 @@
             this.txtOtros.DefaultText = "";
             this.txtOtros.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtOtros.Location = new System.Drawing.Point(16, 448);
+            this.txtOtros.MaxLength = 500;
             this.txtOtros.Name = "txtOtros";
+            this.txtOtros.TextChanged += new System.EventHandler(this.Anamnesis_Cambio);
             this.txtOtros.PlaceholderText = "Otra enfermedad o dato importante";
             this.txtOtros.SelectedText = "";
             this.txtOtros.Size = new System.Drawing.Size(768, 36);
@@ -1250,6 +1261,10 @@
             this.pnlDientes.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlDientes.Location = new System.Drawing.Point(1, 1);
             this.pnlDientes.Name = "pnlDientes";
+            this.pnlDientes.Resize += new System.EventHandler(this.pnlDientes_Resize);
+            this.pnlDientes.MouseMove += new System.Windows.Forms.MouseEventHandler(this.pnlDientes_MouseMove);
+            this.pnlDientes.MouseClick += new System.Windows.Forms.MouseEventHandler(this.pnlDientes_MouseClick);
+            this.pnlDientes.Paint += new System.Windows.Forms.PaintEventHandler(this.pnlDientes_Paint);
             this.pnlDientes.Size = new System.Drawing.Size(766, 290);
             this.pnlDientes.TabIndex = 0;
             // 
@@ -1494,6 +1509,7 @@
             this.chkConsFirmado.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.chkConsFirmado.Location = new System.Drawing.Point(12, 106);
             this.chkConsFirmado.Name = "chkConsFirmado";
+            this.chkConsFirmado.CheckedChanged += new System.EventHandler(this.chkConsFirmado_CheckedChanged);
             this.chkConsFirmado.Size = new System.Drawing.Size(328, 19);
             this.chkConsFirmado.TabIndex = 4;
             this.chkConsFirmado.Text = "El paciente (o responsable legal) firmó el consentimiento.";
@@ -1717,6 +1733,7 @@
             this.txtConsPaciente.DefaultText = "";
             this.txtConsPaciente.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtConsPaciente.Location = new System.Drawing.Point(16, 72);
+            this.txtConsPaciente.TabStop = false;
             this.txtConsPaciente.Name = "txtConsPaciente";
             this.txtConsPaciente.PlaceholderText = "";
             this.txtConsPaciente.ReadOnly = true;
@@ -1856,6 +1873,7 @@
             this.txtPlSaldo.DefaultText = "180.00";
             this.txtPlSaldo.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtPlSaldo.Location = new System.Drawing.Point(328, 122);
+            this.txtPlSaldo.TabStop = false;
             this.txtPlSaldo.Name = "txtPlSaldo";
             this.txtPlSaldo.PlaceholderText = "";
             this.txtPlSaldo.ReadOnly = true;
@@ -1881,6 +1899,7 @@
             this.txtPlCuenta.DefaultText = "0.00";
             this.txtPlCuenta.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtPlCuenta.Location = new System.Drawing.Point(170, 122);
+            this.txtPlCuenta.Enabled = false;
             this.txtPlCuenta.Name = "txtPlCuenta";
             this.txtPlCuenta.PlaceholderText = "";
             this.txtPlCuenta.SelectedText = "";
@@ -1906,6 +1925,7 @@
             this.txtPlTotal.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtPlTotal.Location = new System.Drawing.Point(12, 122);
             this.txtPlTotal.Name = "txtPlTotal";
+            this.txtPlTotal.TextChanged += new System.EventHandler(this.txtPlTotal_TextChanged);
             this.txtPlTotal.PlaceholderText = "";
             this.txtPlTotal.SelectedText = "";
             this.txtPlTotal.Size = new System.Drawing.Size(150, 36);
@@ -1929,7 +1949,7 @@
             this.txtPlPieza.DefaultText = "";
             this.txtPlPieza.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtPlPieza.Location = new System.Drawing.Point(666, 58);
-            this.txtPlPieza.MaxLength = 4;
+            this.txtPlPieza.MaxLength = 2;
             this.txtPlPieza.Name = "txtPlPieza";
             this.txtPlPieza.PlaceholderText = "14";
             this.txtPlPieza.SelectedText = "";
@@ -1959,6 +1979,7 @@
             this.cboPlTratamiento.ItemHeight = 30;
             this.cboPlTratamiento.Location = new System.Drawing.Point(368, 58);
             this.cboPlTratamiento.Name = "cboPlTratamiento";
+            this.cboPlTratamiento.SelectedIndexChanged += new System.EventHandler(this.cboPlTratamiento_SelectedIndexChanged);
             this.cboPlTratamiento.Size = new System.Drawing.Size(290, 36);
             this.cboPlTratamiento.TabIndex = 6;
             // 
@@ -2149,6 +2170,8 @@
             this.dgvPlan.GridColor = System.Drawing.Color.FromArgb(((int)(((byte)(231)))), ((int)(((byte)(229)))), ((int)(((byte)(255)))));
             this.dgvPlan.Location = new System.Drawing.Point(1, 4);
             this.dgvPlan.Name = "dgvPlan";
+            this.dgvPlan.CellFormatting += new System.Windows.Forms.DataGridViewCellFormattingEventHandler(this.dgvPlan_CellFormatting);
+            this.dgvPlan.CellPainting += new System.Windows.Forms.DataGridViewCellPaintingEventHandler(this.PintarBotonAbonar);
             this.dgvPlan.ReadOnly = true;
             this.dgvPlan.RowHeadersVisible = false;
             this.dgvPlan.Size = new System.Drawing.Size(766, 176);
@@ -2228,6 +2251,7 @@
             this.txtPlanDesc.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtPlanDesc.Location = new System.Drawing.Point(16, 32);
             this.txtPlanDesc.Multiline = true;
+            this.txtPlanDesc.MaxLength = 500;
             this.txtPlanDesc.Name = "txtPlanDesc";
             this.txtPlanDesc.PlaceholderText = "";
             this.txtPlanDesc.SelectedText = "";
@@ -2307,6 +2331,7 @@
             this.txtProcedimiento.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtProcedimiento.Location = new System.Drawing.Point(12, 186);
             this.txtProcedimiento.Multiline = true;
+            this.txtProcedimiento.MaxLength = 1000;
             this.txtProcedimiento.Name = "txtProcedimiento";
             this.txtProcedimiento.PlaceholderText = "";
             this.txtProcedimiento.SelectedText = "";
@@ -2331,6 +2356,7 @@
             this.txtDiagnostico.DefaultText = "";
             this.txtDiagnostico.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtDiagnostico.Location = new System.Drawing.Point(390, 122);
+            this.txtDiagnostico.MaxLength = 300;
             this.txtDiagnostico.Name = "txtDiagnostico";
             this.txtDiagnostico.PlaceholderText = "";
             this.txtDiagnostico.SelectedText = "";
@@ -2355,6 +2381,7 @@
             this.txtMotivo.DefaultText = "";
             this.txtMotivo.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.txtMotivo.Location = new System.Drawing.Point(12, 122);
+            this.txtMotivo.MaxLength = 200;
             this.txtMotivo.Name = "txtMotivo";
             this.txtMotivo.PlaceholderText = "";
             this.txtMotivo.SelectedText = "";
@@ -2435,6 +2462,7 @@
             this.cboAtCita.ItemHeight = 30;
             this.cboAtCita.Location = new System.Drawing.Point(12, 58);
             this.cboAtCita.Name = "cboAtCita";
+            this.cboAtCita.SelectedIndexChanged += new System.EventHandler(this.cboAtCita_SelectedIndexChanged);
             this.cboAtCita.Size = new System.Drawing.Size(360, 36);
             this.cboAtCita.TabIndex = 2;
             // 

@@ -5,14 +5,15 @@ using CapaEntidad;
 
 namespace CapaDatos
 {
-    /// <summary>Acceso a dbo.Cita. Solo ejecuta procedimientos almacenados; las reglas van en CapaNegocio.</summary>
+    // capa de datos de citas: solo llama a los procedimientos almacenados
     public class clsCita_D
     {
+        // conexión a la base de datos DentoTacnaDB
         private readonly clsConexion conexion = new clsConexion();
 
-        /// <summary>Filtros opcionales: null = sin filtrar.</summary>
         public DataTable mtdListarCitas(DateTime? fecha, int? idOdontologo, int? idEstadoCita)
         {
+            // obtiene las citas filtrando por fecha, odontólogo y estado (null = sin filtro)
             using (SqlCommand cmd = CrearComando("USP_ListarCitas"))
             {
                 cmd.Parameters.Add("@Fecha", SqlDbType.Date).Value = fecha.HasValue ? (object)fecha.Value.Date : DBNull.Value;
@@ -24,15 +25,16 @@ namespace CapaDatos
 
         public DataTable mtdListarEstadosCita()
         {
+            // obtiene la lista de estados de cita para los combos
             using (SqlCommand cmd = CrearComando("USP_ListarEstadosCita"))
             {
                 return Consultar(cmd);
             }
         }
 
-        /// <summary>Primera cita que se cruza con el horario de <paramref name="c"/>; tabla vacía si está libre.</summary>
         public DataTable mtdBuscarCruce(clsCita c)
         {
+            // busca si la cita se cruza con otra del mismo odontólogo o paciente
             using (SqlCommand cmd = CrearComando("USP_BuscarCruceCita"))
             {
                 cmd.Parameters.Add("@IdCita", SqlDbType.Int).Value = c.idCita > 0 ? (object)c.idCita : DBNull.Value;
@@ -45,15 +47,16 @@ namespace CapaDatos
             }
         }
 
-        /// <summary>Inserta la cita y devuelve el N.° generado.</summary>
         public int mtdRegistrarCita(clsCita c)
         {
+            // registra una cita nueva y devuelve el número generado
             using (SqlCommand cmd = CrearComando("USP_RegistrarCita"))
             {
                 try
                 {
                     AgregarParametros(cmd, c);
                     cmd.Parameters.Add("@IdUsuarioRegistro", SqlDbType.Int).Value = c.idUsuarioRegistro.HasValue ? (object)c.idUsuarioRegistro.Value : DBNull.Value;
+                    // parámetro de salida donde la BD devuelve el id de la cita
                     SqlParameter id = cmd.Parameters.Add("@IdCita", SqlDbType.Int);
                     id.Direction = ParameterDirection.Output;
                     cmd.Connection = conexion.mtdAbrirConexion();
@@ -69,6 +72,7 @@ namespace CapaDatos
 
         public void mtdActualizarCita(clsCita c)
         {
+            // guarda los cambios de una cita existente
             using (SqlCommand cmd = CrearComando("USP_ActualizarCita"))
             {
                 cmd.Parameters.Add("@IdCita", SqlDbType.Int).Value = c.idCita;
@@ -79,6 +83,7 @@ namespace CapaDatos
 
         public void mtdCancelarCita(int idCita)
         {
+            // cancela la cita (no se borra, queda en el historial)
             using (SqlCommand cmd = CrearComando("USP_CancelarCita"))
             {
                 cmd.Parameters.Add("@IdCita", SqlDbType.Int).Value = idCita;
@@ -86,15 +91,15 @@ namespace CapaDatos
             }
         }
 
-        // ------------------------------------------------------------ Auxiliares
-
         private static SqlCommand CrearComando(string procedimiento)
         {
+            // crea el comando para ejecutar un procedimiento almacenado
             return new SqlCommand(procedimiento) { CommandType = CommandType.StoredProcedure };
         }
 
         private DataTable Consultar(SqlCommand cmd)
         {
+            // ejecuta una consulta y devuelve el resultado en una tabla
             DataTable tabla = new DataTable();
             try
             {
@@ -113,6 +118,7 @@ namespace CapaDatos
 
         private void Ejecutar(SqlCommand cmd)
         {
+            // ejecuta un procedimiento que no devuelve filas (actualizar, cancelar)
             try
             {
                 cmd.Connection = conexion.mtdAbrirConexion();
@@ -126,6 +132,7 @@ namespace CapaDatos
 
         private static void AgregarParametros(SqlCommand cmd, clsCita c)
         {
+            // envía los datos de la cita como parámetros del procedimiento
             cmd.Parameters.Add("@IdPaciente", SqlDbType.Int).Value = c.idPaciente;
             cmd.Parameters.Add("@IdOdontologo", SqlDbType.Int).Value = c.idOdontologo;
             cmd.Parameters.Add("@IdTratamiento", SqlDbType.Int).Value = c.idTratamiento;
@@ -140,6 +147,7 @@ namespace CapaDatos
 
         private static object Nulo(string valor)
         {
+            // si el texto está vacío se guarda NULL en la BD
             return string.IsNullOrWhiteSpace(valor) ? (object)DBNull.Value : valor;
         }
     }

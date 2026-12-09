@@ -11,7 +11,17 @@ namespace CapaNegocio
 {
     public class clsReniec_N
     {
-        private const string TOKEN = "ep_live_m0B4JJi5K6V8lVcuKhLgciszpdLNfU3YpHUPdKXZ";
+        public const string VariableToken = "RENIEC_API_TOKEN";
+
+        private static string Token
+        {
+            get { return (Environment.GetEnvironmentVariable(VariableToken) ?? "").Trim(); }
+        }
+
+        public static bool HayToken
+        {
+            get { return Token.Length > 0; }
+        }
 
         private static readonly HttpClient cliente = new HttpClient()
         {
@@ -25,13 +35,19 @@ namespace CapaNegocio
                 throw new ArgumentException("El DNI debe tener 8 dígitos.");
             }
 
+            if (!HayToken)
+            {
+                throw new InvalidOperationException(
+                    "Falta la variable de entorno " + VariableToken + " con el token de endpoint.pe.");
+            }
+
             string url = $"https://api.endpoint.pe/v1/dni/{dni}";
 
             using (HttpRequestMessage peticion =
                 new HttpRequestMessage(HttpMethod.Get, url))
             {
                 peticion.Headers.Authorization =
-                    new AuthenticationHeaderValue("Bearer", TOKEN);
+                    new AuthenticationHeaderValue("Bearer", Token);
 
                 using (HttpResponseMessage respuesta =
                     await cliente.SendAsync(peticion))

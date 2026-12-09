@@ -1,20 +1,21 @@
 namespace CapaEntidad
 {
-    /// <summary>Lo que el Asistente IA contesta a una pregunta: un texto y, si hace falta, una tabla.</summary>
+    // lo que el asistente contesta a una pregunta
     public class clsRespuestaAsistente
     {
+        // texto de la respuesta que se muestra en la burbuja del chat
         public string texto { get; set; }
 
-        /// <summary>Tabla opcional. La fila 0 son los encabezados. Null si la respuesta es solo texto.</summary>
+        // tabla opcional (la fila 0 son los encabezados); null si la respuesta es solo texto
         public string[][] tabla { get; set; }
 
-        /// <summary>True si no se pudo consultar la base de datos (para mostrar "Sin conexión").</summary>
+        // true si no se pudo consultar la base de datos (el formulario muestra "Sin conexión")
         public bool errorConexion { get; set; }
 
-        /// <summary>True si respondió la IA (Claude); false si respondió el modo de palabras clave.</summary>
+        // true si respondió la IA (Claude); false si respondió el modo de palabras clave
         public bool usoIA { get; set; }
 
-        /// <summary>Motivo por el que no se pudo usar la IA (sin internet, API key inválida...). Null si no hubo problema.</summary>
+        // motivo por el que no se pudo usar la IA (sin internet, API key inválida...); null si no hubo problema
         public string avisoIA { get; set; }
     }
 }

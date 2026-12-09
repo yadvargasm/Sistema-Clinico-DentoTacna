@@ -15,63 +15,56 @@ using CapaEntidad;
 
 namespace CapaNegocio
 {
-    /// <summary>
-    /// Asistente con Claude Haiku 5.5 (API de Anthropic) y "tool use".
-    ///
-    /// Cómo funciona una pregunta:
-    ///   1. Se envía la pregunta a Claude junto con la lista de HERRAMIENTAS (las consultas de solo lectura).
-    ///   2. Claude decide qué herramienta necesita, por ejemplo buscar_paciente("Castillo").
-    ///   3. Este código ejecuta esa consulta en la BD (procedimientos USP_IA_*) y le devuelve el resultado.
-    ///   4. Se repite hasta que Claude tiene los datos y redacta la respuesta final.
-    ///
-    /// La IA nunca escribe SQL ni modifica datos: solo puede pedir las herramientas definidas aquí.
-    /// La API key se lee de la variable de entorno ANTHROPIC_API_KEY (nunca va en el código).
-    /// </summary>
+    // asistente con Claude Haiku 5.5 usando "tool use": la IA pide consultas y este código las ejecuta
     public class ProveedorClaude : IProveedorIA
     {
+        // modelo de IA y límites: pasos de herramientas por pregunta y tamaño de la conversación
         private const string Modelo = "claude-haiku-5-5";
-        private const int MaxPasos = 8;          // vueltas de herramientas por pregunta
-        private const int MaxMensajes = 40;      // al pasar este límite la conversación empieza de nuevo
+        private const int MaxPasos = 8;
+        private const int MaxMensajes = 40;
         private static readonly CultureInfo Peru = new CultureInfo("es-PE");
 
+        // cliente de la API de Anthropic y las consultas de solo lectura a la BD
         private readonly AnthropicClient cliente;
         private readonly clsAsistente_N consultas;
 
-        // Conversación completa (preguntas, respuestas y llamadas a herramientas) para que
-        // Claude entienda preguntas de seguimiento como "¿y sus alergias?".
+        // conversación guardada para entender preguntas de seguimiento ("¿y sus alergias?")
         private readonly List<MessageParam> historial = new List<MessageParam>();
 
         public ProveedorClaude(clsAsistente_N consultas)
         {
-            // La API de Anthropic exige TLS 1.2 o superior. En .NET Framework 4.7.2 se usa el del sistema;
-            // si por configuración la PC quedó en protocolos antiguos, se agrega TLS 1.2.
+            // prepara la conexión segura (TLS 1.2) y crea el cliente; la API key se lee de ANTHROPIC_API_KEY
             if (ServicePointManager.SecurityProtocol != SecurityProtocolType.SystemDefault)
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
             this.consultas = consultas;
-            cliente = new AnthropicClient();   // lee ANTHROPIC_API_KEY
+            cliente = new AnthropicClient();
         }
 
-        /// <summary>True si la PC tiene configurada la variable de entorno ANTHROPIC_API_KEY.</summary>
+        // true si la PC tiene configurada la API key
         public static bool HayApiKey
         {
             get { return !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")); }
         }
 
+        // nombre que se muestra en el formulario
         public string Nombre { get { return "Claude Haiku 5.5"; } }
 
         public void Reiniciar()
         {
+            // borra la conversación para empezar de nuevo
             historial.Clear();
         }
 
         public async Task<clsRespuestaAsistente> ResponderAsync(string pregunta)
         {
+            // envía la pregunta a Claude y repite hasta que tenga los datos para responder
             if (historial.Count > MaxMensajes) historial.Clear();
 
             var mensajes = new List<MessageParam>(historial) { new UserMessageParam { Content = pregunta } };
             bool errorBD = false;
 
+            // en cada vuelta se envían las instrucciones, las herramientas y la conversación
             for (int paso = 0; paso < MaxPasos; paso++)
             {
                 Message respuesta = await cliente.Messages.Create(new MessageCreateParams
@@ -81,19 +74,18 @@ namespace CapaNegocio
                     System = InstruccionesDelSistema(),
                     Tools = Herramientas,
                     Messages = mensajes,
-                    // Esfuerzo bajo: preguntas sencillas, respuestas rápidas y baratas.
                     OutputConfig = new OutputConfig { Effort = Effort.Low },
                 }).ConfigureAwait(false);
 
+                // si Claude se niega a responder
                 if (respuesta.StopReason == "refusal")
                     return new clsRespuestaAsistente { texto = "No puedo responder esa consulta.", usoIA = true };
 
-                // Se devuelve a Claude su propio mensaje (texto, razonamiento y llamadas a herramientas)
-                // y, en el siguiente mensaje, el resultado de cada herramienta que pidió.
                 var deClaude = new List<ContentBlockParam>();
                 var resultados = new List<ContentBlockParam>();
                 var texto = new StringBuilder();
 
+                // revisar lo que devolvió Claude: texto, razonamiento o pedido de herramienta
                 foreach (ContentBlock bloque in respuesta.Content)
                 {
                     if (bloque.TryPickText(out TextBlock t))
@@ -112,6 +104,7 @@ namespace CapaNegocio
                     else if (bloque.TryPickToolUse(out ToolUseBlock herramienta))
                     {
                         deClaude.Add(new ToolUseBlockParam { ID = herramienta.ID, Name = herramienta.Name, Input = herramienta.Input });
+                        // Claude pidió una herramienta: se ejecuta la consulta en la BD
                         resultados.Add(EjecutarHerramienta(herramienta, ref errorBD));
                     }
                 }
@@ -119,11 +112,12 @@ namespace CapaNegocio
                 if (deClaude.Count == 0)
                     return new clsRespuestaAsistente { texto = "No obtuve respuesta. Intenta de nuevo.", usoIA = true, errorConexion = errorBD };
 
+                // se agrega a la conversación lo que respondió Claude
                 mensajes.Add(new AssistantMessageParam { Content = deClaude });
 
+                // si no pidió herramientas, ya es la respuesta final: se guarda la conversación
                 if (resultados.Count == 0)
                 {
-                    // Respuesta final: se guarda la conversación para la siguiente pregunta.
                     historial.Clear();
                     historial.AddRange(mensajes);
                     clsRespuestaAsistente r = ConvertirRespuesta(texto.ToString());
@@ -131,9 +125,11 @@ namespace CapaNegocio
                     return r;
                 }
 
+                // se le devuelven los resultados para que siga
                 mensajes.Add(new UserMessageParam { Content = resultados });
             }
 
+            // si se pasó del máximo de pasos
             return new clsRespuestaAsistente
             {
                 texto = "La consulta necesitó demasiados pasos. Prueba con una pregunta más concreta.",
@@ -142,10 +138,9 @@ namespace CapaNegocio
             };
         }
 
-        // ========================================================== Instrucciones
-
         private static string InstruccionesDelSistema()
         {
+            // instrucciones para la IA: fecha de hoy y reglas (solo consultar, no inventar datos)
             DateTime hoy = DateTime.Today;
             return
                 "Eres el asistente de la clínica dental DentoTacna (Tacna, Perú). Ayudas al personal de recepción, " +
@@ -166,8 +161,7 @@ namespace CapaNegocio
                 "- Si la pregunta no tiene relación con la clínica, explica brevemente qué puedes consultar.";
         }
 
-        // ============================================================ Herramientas
-
+        // lista de herramientas (consultas de solo lectura) que la IA puede pedir
         private static readonly List<ToolUnion> Herramientas = new List<ToolUnion>
         {
             Herramienta("citas_del_dia",
@@ -194,7 +188,6 @@ namespace CapaNegocio
                 "Última atención registrada de un paciente: fecha, odontólogo, pieza, motivo, diagnóstico y procedimiento.",
                 IdPaciente()),
 
-            // ---------------------------------------------------------- Fase 2.1
             Herramienta("citas_rango",
                 "Citas entre dos fechas (máximo " + clsAsistente_N.MaxDiasCitas + " días): fecha, hora, paciente, tratamiento, " +
                 "odontólogo y estado. Sirve para \"la semana\", \"el mes\" o la agenda de un odontólogo. " +
@@ -218,13 +211,16 @@ namespace CapaNegocio
                 Desde(), Hasta()),
         };
 
+        // parámetros que se repiten en varias herramientas: (nombre, tipo, descripción, ¿obligatorio?)
         private static (string, string, string, bool) Fecha()
         {
+            // fecha de un solo día
             return ("fecha", "string", "Fecha en formato AAAA-MM-DD.", true);
         }
 
         private static (string, string, string, bool) Desde()
         {
+            // inicio y fin de un período
             return ("desde", "string", "Fecha inicial en formato AAAA-MM-DD (incluida).", true);
         }
 
@@ -235,12 +231,14 @@ namespace CapaNegocio
 
         private static (string, string, string, bool) IdPaciente()
         {
+            // id del paciente que devolvió buscar_paciente
             return ("id_paciente", "integer", "IdPaciente devuelto por buscar_paciente.", true);
         }
 
         private static ToolUnion Herramienta(string nombre, string descripcion,
             params (string nombre, string tipo, string descripcion, bool requerido)[] parametros)
         {
+            // crea la definición de una herramienta con su nombre, descripción y parámetros
             var propiedades = new Dictionary<string, JsonElement>();
             foreach (var p in parametros)
                 propiedades[p.nombre] = JsonSerializer.SerializeToElement(new { type = p.tipo, description = p.descripcion });
@@ -257,9 +255,9 @@ namespace CapaNegocio
             };
         }
 
-        /// <summary>Ejecuta la consulta que pidió Claude y arma el tool_result (con is_error si falló).</summary>
         private ContentBlockParam EjecutarHerramienta(ToolUseBlock h, ref bool errorBD)
         {
+            // ejecuta la consulta que pidió Claude; si falla le devuelve el error
             string contenido;
             bool esError = false;
             try
@@ -272,7 +270,7 @@ namespace CapaNegocio
                 esError = true;
                 contenido = "No se pudo consultar la base de datos: " + ex.Message;
             }
-            catch (InvalidOperationException ex)   // ej. falta la cadena de conexión en App.config
+            catch (InvalidOperationException ex)
             {
                 errorBD = true;
                 esError = true;
@@ -288,6 +286,7 @@ namespace CapaNegocio
 
         private string Ejecutar(string nombre, IReadOnlyDictionary<string, JsonElement> e)
         {
+            // según el nombre de la herramienta llama a la consulta correspondiente
             switch (nombre)
             {
                 case "citas_del_dia": return ComoTexto(consultas.mtdCitasPorFecha(LeerFecha(e), null), "No hay citas ese día.");
@@ -312,12 +311,13 @@ namespace CapaNegocio
 
         private static DateTime LeerFecha(IReadOnlyDictionary<string, JsonElement> e, string nombre = "fecha")
         {
+            // lee una fecha AAAA-MM-DD que envió Claude
             return DateTime.ParseExact(e[nombre].GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>Parámetro de texto opcional: null si Claude no lo envió o vino vacío.</summary>
         private static string LeerOpcional(IReadOnlyDictionary<string, JsonElement> e, string nombre)
         {
+            // lee un texto opcional (ej. odontólogo); null si no lo envió o vino vacío
             if (!e.TryGetValue(nombre, out JsonElement v) || v.ValueKind != JsonValueKind.String) return null;
             string texto = v.GetString().Trim();
             if (texto == "") return null;
@@ -326,6 +326,7 @@ namespace CapaNegocio
 
         private static string LeerTexto(IReadOnlyDictionary<string, JsonElement> e)
         {
+            // lee el texto a buscar (máximo 60 letras); no puede venir vacío
             string texto = (e["texto"].GetString() ?? "").Trim();
             if (texto == "") throw new ArgumentException("El texto a buscar está vacío.");
             return texto.Length > 60 ? texto.Substring(0, 60) : texto;
@@ -333,16 +334,17 @@ namespace CapaNegocio
 
         private static int LeerId(IReadOnlyDictionary<string, JsonElement> e)
         {
+            // lee el id del paciente (acepta número o texto "4")
             JsonElement v = e["id_paciente"];
             return v.ValueKind == JsonValueKind.String ? int.Parse(v.GetString(), CultureInfo.InvariantCulture) : v.GetInt32();
         }
 
-        // Columnas internas que no le sirven a la IA.
+        // columnas internas que no se envían a la IA
         private static readonly HashSet<string> ColumnasOcultas = new HashSet<string> { "IdCita", "IdEstadoCita" };
 
-        /// <summary>Convierte el resultado de la consulta en texto compacto: encabezados y una fila por línea.</summary>
         private static string ComoTexto(DataTable t, string siVacio)
         {
+            // convierte el resultado de la consulta en texto: encabezados y una fila por línea
             if (t.Rows.Count == 0) return siVacio;
 
             var columnas = t.Columns.Cast<DataColumn>().Where(c => !ColumnasOcultas.Contains(c.ColumnName)).ToList();
@@ -354,6 +356,7 @@ namespace CapaNegocio
 
         private static string Valor(object v)
         {
+            // da formato a cada valor (fecha, hora, montos)
             if (v == null || v == DBNull.Value) return "—";
             if (v is DateTime d) return d.ToString("dd/MM/yyyy");
             if (v is TimeSpan h) return h.ToString(@"hh\:mm");
@@ -361,14 +364,9 @@ namespace CapaNegocio
             return Convert.ToString(v, CultureInfo.InvariantCulture);
         }
 
-        // ================================================ Respuesta para el chat
-
-        /// <summary>
-        /// Separa la tabla Markdown (si la hay) del texto, porque el chat dibuja la tabla aparte.
-        /// También quita negritas y títulos que el chat no puede mostrar.
-        /// </summary>
         private static clsRespuestaAsistente ConvertirRespuesta(string texto)
         {
+            // separa la tabla del texto, porque el chat dibuja la tabla aparte
             var lineasTexto = new List<string>();
             var filas = new List<string[]>();
             bool tablaTerminada = false;
@@ -380,7 +378,8 @@ namespace CapaNegocio
 
                 if (esFilaDeTabla)
                 {
-                    if (Regex.IsMatch(linea, @"^\|?[\s:\-|]+$")) continue;   // fila separadora |---|---|
+                    // se salta la fila separadora |---|---|
+                    if (Regex.IsMatch(linea, @"^\|?[\s:\-|]+$")) continue;
                     string[] celdas = linea.Trim('|').Split('|').Select(c => Limpiar(c.Trim())).ToArray();
                     if (filas.Count == 0 || celdas.Length == filas[0].Length)
                     {
@@ -388,6 +387,7 @@ namespace CapaNegocio
                         continue;
                     }
                 }
+                // lo que no es tabla queda como texto (sin # de títulos)
                 if (filas.Count > 0) tablaTerminada = true;
                 lineasTexto.Add(Limpiar(linea.TrimStart('#', ' ')));
             }
@@ -398,13 +398,14 @@ namespace CapaNegocio
             return new clsRespuestaAsistente
             {
                 texto = limpio,
-                tabla = filas.Count > 1 ? filas.ToArray() : null,   // solo encabezado = sin datos
+                tabla = filas.Count > 1 ? filas.ToArray() : null,
                 usoIA = true
             };
         }
 
         private static string Limpiar(string s)
         {
+            // quita negritas y otros símbolos que el chat no muestra
             return s.Replace("**", "").Replace("__", "").Replace("`", "");
         }
     }

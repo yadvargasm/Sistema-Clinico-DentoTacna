@@ -7,17 +7,15 @@ using CapaEntidad;
 
 namespace CapaNegocio
 {
-    /// <summary>
-    /// Reglas de las atenciones (historia clínica). Registrar una atención de una cita
-    /// deja esa cita como Atendida en la misma transacción.
-    /// </summary>
+    // capa de negocio de atenciones (historia clínica)
     public class clsAtencion_N
     {
+        // objeto de la capa de datos para llamar a los procedimientos
         private readonly clsAtencion_D objAtencion = new clsAtencion_D();
 
-        /// <summary>Citas de hoy o anteriores del paciente que aún se pueden atender (la más reciente primero).</summary>
         public List<clsCita> mtdListarCitasPorAtender(int idPaciente)
         {
+            // obtiene las citas de hoy o anteriores del paciente que aún no se atienden
             List<clsCita> lista = new List<clsCita>();
             foreach (DataRow f in objAtencion.mtdListarCitasPorAtender(idPaciente, DateTime.Today).Rows)
             {
@@ -38,17 +36,15 @@ namespace CapaNegocio
             return lista;
         }
 
-        /// <summary>
-        /// Valida y registra la atención. Si <c>idCita</c> tiene valor, la cita queda como Atendida
-        /// y la atención toma la fecha de la cita. Devuelve false con el motivo en <paramref name="mensaje"/>.
-        /// </summary>
         public bool mtdRegistrarAtencion(clsAtencion a, out string mensaje)
         {
+            // valida y registra la atención; la cita elegida queda como "Atendida"
             a.motivo = Limpio(a.motivo);
             a.diagnostico = Limpio(a.diagnostico);
             a.procedimiento = Limpio(a.procedimiento);
             a.piezaDental = Limpio(a.piezaDental);
 
+            // validaciones: paciente, odontólogo, motivo, diagnóstico, pieza FDI y fecha
             if (a.idPaciente <= 0) mensaje = "Seleccione un paciente.";
             else if (a.idOdontologo <= 0) mensaje = "Seleccione el odontólogo que atendió.";
             else if (a.motivo == "") mensaje = "Ingrese el motivo de la atención.";
@@ -64,12 +60,13 @@ namespace CapaNegocio
 
             try
             {
+                // la BD guarda la atención y cambia la cita a Atendida en una sola transacción
                 a.idUsuarioRegistro = SesionUsuario.Actual?.IdUsuario;
                 a.idAtencion = objAtencion.mtdRegistrarAtencion(a);
             }
+            // la BD vuelve a validar la cita (por ejemplo, si otro usuario ya la atendió)
             catch (SqlException ex) when (ex.Number >= 50000)
             {
-                // La BD vuelve a validar la cita (ej. otro usuario ya la atendió o la canceló hace un instante).
                 mensaje = ex.Message;
                 return false;
             }
@@ -79,6 +76,7 @@ namespace CapaNegocio
 
         private static string Limpio(string s)
         {
+            // quita espacios al inicio y al final (null pasa a "")
             return (s ?? "").Trim();
         }
     }

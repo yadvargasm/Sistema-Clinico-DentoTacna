@@ -14,28 +14,22 @@ using CapaEntidad;
 
 namespace CapaNegocio
 {
-    /// <summary>
-    /// Asistente IA. Solo CONSULTA: nunca modifica citas, fichas ni pagos (lo único que guarda es el historial del chat).
-    /// Fase 2: si hay API key responde Claude Haiku 5.5 (ProveedorClaude), usando como herramientas las consultas
-    /// públicas de esta clase (mtdCitasPorFecha, mtdSaldoPaciente, ...).
-    /// Fase 1 (respaldo): sin API key o si la IA falla, entiende palabras clave y contesta con datos reales de la BD.
-    /// </summary>
+    // capa de negocio del asistente IA: solo consulta, nunca modifica citas, fichas ni pagos
     public class clsAsistente_N
     {
-        private const int EstadoSinConfirmar = 2;   // dbo.EstadoCita
+        // ids de estados de cita y formato de Perú para fechas
+        private const int EstadoSinConfirmar = 2;
         private const int EstadoCancelada = 6;
         private static readonly CultureInfo Peru = new CultureInfo("es-PE");
 
-        // Se crea al primer uso: si falta la cadena en App.config, el error se muestra en el chat
-        // en lugar de impedir que se abra el formulario.
+        // la capa de datos se crea al primer uso (si falla la conexión, el error sale en el chat)
         private clsAsistente_D objAsistente;
         private clsAsistente_D Datos
         {
             get { return objAsistente ?? (objAsistente = new clsAsistente_D()); }
         }
 
-        // =========================================================== Consultas
-
+        // consultas de solo lectura; también las usa la IA como herramientas
         public DataTable mtdCitasPorFecha(DateTime fecha, int? idEstadoCita) { return Datos.mtdCitasPorFecha(fecha, idEstadoCita); }
         public DataTable mtdBuscarPaciente(string texto) { return Datos.mtdBuscarPaciente(texto); }
         public DataTable mtdSaldoPaciente(int idPaciente) { return Datos.mtdSaldoPaciente(idPaciente); }
@@ -44,43 +38,45 @@ namespace CapaNegocio
         public DataTable mtdAlertasPaciente(int idPaciente) { return Datos.mtdAlertasPaciente(idPaciente); }
         public DataTable mtdUltimaVisita(int idPaciente) { return Datos.mtdUltimaVisita(idPaciente); }
 
-        // Fase 2.1
-        public const int MaxDiasCitas = 31;       // ej. "¿cómo está el mes?"
-        public const int MaxDiasReportes = 366;   // ej. "¿cuánto se cobró este año?"
+        // máximo de días que se puede consultar de una vez
+        public const int MaxDiasCitas = 31;
+        public const int MaxDiasReportes = 366;
 
         public DataTable mtdCitasPorRango(DateTime desde, DateTime hasta, string odontologo)
         {
+            // citas entre dos fechas (máximo 31 días)
             ValidarRango(desde, hasta, MaxDiasCitas);
             return Datos.mtdCitasPorRango(desde, hasta, odontologo);
         }
 
         public DataTable mtdCobradoPorRango(DateTime desde, DateTime hasta)
         {
+            // cobrado entre dos fechas (máximo un año)
             ValidarRango(desde, hasta, MaxDiasReportes);
             return Datos.mtdCobradoPorRango(desde, hasta);
         }
 
+        // últimas 10 atenciones y plan de tratamiento completo de un paciente
         public DataTable mtdHistorialAtenciones(int idPaciente) { return Datos.mtdHistorialAtenciones(idPaciente); }
         public DataTable mtdPlanPaciente(int idPaciente) { return Datos.mtdPlanPaciente(idPaciente); }
 
         public DataTable mtdEstadisticas(DateTime desde, DateTime hasta)
         {
+            // resumen de un período (máximo un año)
             ValidarRango(desde, hasta, MaxDiasReportes);
             return Datos.mtdEstadisticas(desde, hasta);
         }
 
-        /// <summary>"hasta" no puede ser anterior a "desde" y el rango tiene un máximo de días.</summary>
         private static void ValidarRango(DateTime desde, DateTime hasta, int maxDias)
         {
+            // la fecha final no puede ser anterior a la inicial ni pasar el máximo de días
             if (hasta.Date < desde.Date)
                 throw new ArgumentException("La fecha final es anterior a la inicial.");
             if ((hasta.Date - desde.Date).Days + 1 > maxDias)
                 throw new ArgumentException("El rango no puede pasar de " + maxDias + " días.");
         }
 
-        // ====================================================== Punto de entrada
-
-        // Fase 2: la IA (Claude Haiku 5.5). Es null si la PC no tiene la variable ANTHROPIC_API_KEY.
+        // la IA (Claude Haiku); es null si la PC no tiene la API key
         private IProveedorIA proveedorIA;
         private bool iaRevisada;
 
@@ -88,6 +84,7 @@ namespace CapaNegocio
         {
             get
             {
+                // la primera vez revisa si hay API key; si la hay, crea el proveedor de Claude
                 if (!iaRevisada)
                 {
                     iaRevisada = true;
@@ -97,29 +94,26 @@ namespace CapaNegocio
             }
         }
 
-        /// <summary>"Claude Haiku 5.5" o "Palabras clave", para mostrar en el formulario.</summary>
         public string mtdModo()
         {
+            // devuelve el modo actual para mostrarlo en el formulario
             return ProveedorIA != null ? ProveedorIA.Nombre : "Palabras clave";
         }
 
-        /// <summary>Empieza una conversación nueva (la IA olvida las preguntas anteriores).</summary>
         public void mtdReiniciarConversacion()
         {
+            // empieza una conversación nueva (la IA olvida lo anterior)
             if (ProveedorIA != null) ProveedorIA.Reiniciar();
         }
 
-        /// <summary>
-        /// Contesta una pregunta con la IA si está disponible; si no hay API key o la IA falla
-        /// (sin internet, key inválida, límite de uso), contesta con palabras clave y explica el motivo en avisoIA.
-        /// Si <paramref name="idUsuario"/> tiene valor, guarda la consulta en el historial.
-        /// </summary>
         public async Task<clsRespuestaAsistente> mtdResponderAsync(string pregunta, int? idUsuario)
         {
+            // responde una pregunta: primero con la IA y, si falla, con palabras clave
             pregunta = (pregunta ?? "").Trim();
             clsRespuestaAsistente r = null;
             string aviso = null;
 
+            // intentar con la IA; cada error se convierte en un aviso entendible
             if (ProveedorIA != null)
             {
                 try
@@ -152,23 +146,22 @@ namespace CapaNegocio
                 }
             }
 
+            // si la IA no respondió, se contesta con palabras clave
             if (r == null)
             {
                 r = await Task.Run(() => ResponderSinIA(pregunta)).ConfigureAwait(false);
                 r.avisoIA = aviso;
             }
 
+            // guardar la pregunta en el historial
             if (idUsuario.HasValue && !r.errorConexion)
                 RegistrarHistorial(idUsuario.Value, pregunta, r);
             return r;
         }
 
-        /// <summary>
-        /// Contesta solo con palabras clave (Fase 1), sin IA. Si <paramref name="idUsuario"/> tiene valor,
-        /// guarda la consulta en el historial. Nunca lanza errores de BD: los devuelve con errorConexion = true.
-        /// </summary>
         public clsRespuestaAsistente mtdResponder(string pregunta, int? idUsuario)
         {
+            // responde solo con palabras clave, sin IA
             pregunta = (pregunta ?? "").Trim();
             clsRespuestaAsistente r = ResponderSinIA(pregunta);
             if (idUsuario.HasValue && !r.errorConexion)
@@ -178,6 +171,7 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente ResponderSinIA(string pregunta)
         {
+            // responde con palabras clave; si falla la BD devuelve el mensaje de error
             try
             {
                 return ResponderPalabrasClave(pregunta);
@@ -186,16 +180,15 @@ namespace CapaNegocio
             {
                 return ErrorConexion(ex.Message);
             }
-            catch (InvalidOperationException ex)   // ej. falta la cadena "DentoTacnaDB" en App.config
+            catch (InvalidOperationException ex)
             {
                 return ErrorConexion(ex.Message);
             }
         }
 
-        // ======================================================= Palabras clave
-
         private clsRespuestaAsistente ResponderPalabrasClave(string pregunta)
         {
+            // detecta el tema de la pregunta por palabras clave y llama a la consulta
             string k = Normalizar(pregunta);
             DateTime? fecha = DetectarFecha(k);
 
@@ -218,11 +211,11 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente Citas(DateTime fecha)
         {
+            // citas del día con un conteo por estado
             DataTable t = mtdCitasPorFecha(fecha, null);
             if (t.Rows.Count == 0)
                 return Texto(Dia(fecha) + " no hay citas registradas.");
 
-            // Conteo por estado, en el orden del catálogo (Programada, Sin confirmar, Confirmada...).
             var porEstado = t.AsEnumerable()
                 .GroupBy(f => new { Id = Convert.ToInt32(f["IdEstadoCita"]), Nombre = Convert.ToString(f["Estado"]) })
                 .OrderBy(g => g.Key.Id)
@@ -237,6 +230,7 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente SinConfirmar(DateTime fecha)
         {
+            // pacientes del día que aún no confirman su cita
             DataTable t = mtdCitasPorFecha(fecha, EstadoSinConfirmar);
             if (t.Rows.Count == 0)
                 return Texto(Dia(fecha) + " no hay citas sin confirmar.");
@@ -250,6 +244,7 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente RecordatoriosPendientes(DateTime fecha)
         {
+            // citas que aún no tienen recordatorio enviado
             DataTable t = mtdCitasPorFecha(fecha, null);
             var pendientes = t.AsEnumerable()
                 .Where(f => Str(f, "Recordatorio") == "Pendiente" && Convert.ToInt32(f["IdEstadoCita"]) != EstadoCancelada)
@@ -270,6 +265,7 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente Cobrado(DateTime fecha)
         {
+            // total cobrado en el día, por método de pago
             DataTable t = mtdCobrado(fecha);
             if (t.Rows.Count == 0)
                 return Texto(Dia(fecha) + " no se registraron pagos.");
@@ -288,6 +284,7 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente PacientesConSaldo()
         {
+            // lista de pacientes con deuda y el total
             DataTable t = mtdPacientesConSaldo();
             if (t.Rows.Count == 0)
                 return Texto("Ningún paciente tiene saldo pendiente.");
@@ -304,6 +301,7 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente Saldo(DataRow paciente)
         {
+            // detalle del saldo de un paciente por tratamiento
             DataTable t = mtdSaldoPaciente(Convert.ToInt32(paciente["IdPaciente"]));
             if (t.Rows.Count == 0)
                 return Texto(Nombre(paciente) + " no tiene saldo pendiente.");
@@ -324,6 +322,7 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente Alertas(DataRow paciente)
         {
+            // alertas médicas del paciente
             DataTable t = mtdAlertasPaciente(Convert.ToInt32(paciente["IdPaciente"]));
             if (t.Rows.Count == 0)
                 return Texto(Nombre(paciente) + " no tiene alertas en su anamnesis.");
@@ -332,6 +331,7 @@ namespace CapaNegocio
 
         private clsRespuestaAsistente UltimaVisita(DataRow paciente)
         {
+            // datos de la última atención del paciente
             DataTable t = mtdUltimaVisita(Convert.ToInt32(paciente["IdPaciente"]));
             if (t.Rows.Count == 0)
                 return Texto(Nombre(paciente) + " todavía no tiene atenciones registradas.");
@@ -348,16 +348,15 @@ namespace CapaNegocio
 
         private static clsRespuestaAsistente Ayuda()
         {
+            // mensaje con ejemplos cuando no se entiende la pregunta
             return Texto("Prueba con una palabra clave: \"citas hoy\", \"citas mañana\", \"sin confirmar\", " +
                          "\"recordatorios pendientes\", \"cobrado hoy\", \"saldo\" (o \"saldo\" y el apellido), " +
                          "\"alergias\" y el apellido, o \"última visita\" y el apellido.");
         }
 
-        // ================================================= Búsqueda de paciente
-
-        /// <summary>Busca al paciente nombrado en la pregunta y, si es uno solo, ejecuta la consulta.</summary>
         private clsRespuestaAsistente ConPaciente(string k, string tema, Func<DataRow, clsRespuestaAsistente> consulta)
         {
+            // busca al paciente de la pregunta; si hay uno solo ejecuta la consulta
             string nombre = ExtraerNombre(k);
             if (nombre == "")
                 return Texto("¿De qué paciente? Escribe, por ejemplo: \"" + tema + " Castillo\".");
@@ -365,6 +364,7 @@ namespace CapaNegocio
             List<DataRow> encontrados = BuscarPaciente(nombre);
             if (encontrados.Count == 0)
                 return Texto("No encontré ningún paciente con \"" + nombre + "\".");
+            // si hay varios, se muestra la lista para que el usuario precise
             if (encontrados.Count > 1)
             {
                 var filas = new List<string[]> { new[] { "Historia", "Paciente" } };
@@ -376,12 +376,9 @@ namespace CapaNegocio
             return consulta(encontrados[0]);
         }
 
-        /// <summary>
-        /// Busca por la palabra más larga y se queda con los pacientes que contienen TODAS las palabras.
-        /// Si escriben un N.° de historia (HC-00001) o un documento, se busca tal cual.
-        /// </summary>
         private List<DataRow> BuscarPaciente(string nombre)
         {
+            // busca por historia o documento; si no, por nombre con todas las palabras
             string[] palabras = nombre.Split(' ');
             string codigo = palabras.FirstOrDefault(p => Regex.IsMatch(p, @"^(hc-\d+|\d{6,})$"));
             if (codigo != null)
@@ -393,7 +390,7 @@ namespace CapaNegocio
                 .ToList();
         }
 
-        // Palabras de la pregunta que no son parte del nombre del paciente.
+        // palabras de la pregunta que no son parte del nombre del paciente
         private static readonly HashSet<string> Relleno = new HashSet<string>
         {
             "a", "al", "con", "de", "del", "el", "la", "las", "lo", "los", "un", "una", "y", "o", "su", "sus", "es", "son",
@@ -407,14 +404,14 @@ namespace CapaNegocio
 
         private static string ExtraerNombre(string k)
         {
+            // quita las palabras de relleno y deja solo el nombre
             var palabras = k.Split(' ').Where(p => p != "" && !Relleno.Contains(p) && !p.Contains("/"));
             return string.Join(" ", palabras);
         }
 
-        // ============================================================ Historial
-
         private void RegistrarHistorial(int idUsuario, string pregunta, clsRespuestaAsistente r)
         {
+            // guarda la pregunta y la respuesta; si falla, la respuesta igual se muestra
             var sb = new StringBuilder(r.texto);
             if (r.tabla != null)
                 foreach (string[] fila in r.tabla)
@@ -425,15 +422,13 @@ namespace CapaNegocio
             }
             catch (SqlException)
             {
-                // El historial es secundario: si no se puede guardar, la respuesta igual se muestra.
+                // el historial es secundario: si no se guarda, no se interrumpe el chat
             }
         }
 
-        // ============================================================ Auxiliares
-
-        /// <summary>Minúsculas, sin tildes ni signos (deja "-" y "/" para HC-00001 y fechas).</summary>
         private static string Normalizar(string s)
         {
+            // pasa a minúsculas y quita tildes y signos
             var sb = new StringBuilder();
             foreach (char c in (s ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD))
             {
@@ -443,9 +438,9 @@ namespace CapaNegocio
             return Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
         }
 
-        /// <summary>"hoy", "mañana", "ayer" o una fecha dd/mm o dd/mm/aaaa. Null si la pregunta no trae fecha.</summary>
         private static DateTime? DetectarFecha(string k)
         {
+            // detecta "hoy", "mañana", "ayer" o una fecha dd/mm en la pregunta
             Match m = Regex.Match(k, @"\b(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\b");
             if (m.Success)
             {
@@ -462,9 +457,9 @@ namespace CapaNegocio
             return null;
         }
 
-        /// <summary>"Hoy", "Mañana, lunes 23/11,", "Ayer" o "El lunes 23/11/2026".</summary>
         private static string Dia(DateTime fecha)
         {
+            // texto del día: "Hoy", "Mañana", "Ayer" o la fecha
             int dias = (fecha.Date - DateTime.Today).Days;
             if (dias == 0) return "Hoy";
             if (dias == 1) return "Mañana, " + fecha.ToString("dddd dd/MM", Peru) + ",";
@@ -474,12 +469,13 @@ namespace CapaNegocio
 
         private static string Nombre(DataRow paciente)
         {
+            // nombre del paciente con su número de historia
             return Str(paciente, "Paciente") + " (" + Str(paciente, "NumeroHistoria") + ")";
         }
 
-        /// <summary>"atendida" → "atendidas" si son varias; "en consulta" y "sin confirmar" no cambian.</summary>
         private static string EstadoEnPlural(string estado, int n)
         {
+            // pone el estado en plural cuando son varias citas
             string e = estado.ToLower(Peru);
             bool invariable = e.StartsWith("en ") || e.StartsWith("sin ");
             return n > 1 && !invariable && e.EndsWith("a") ? e + "s" : e;
@@ -487,12 +483,13 @@ namespace CapaNegocio
 
         private static string Cantidad(int n, string singular, string plural)
         {
+            // número con la palabra en singular o plural
             return n + " " + (n == 1 ? singular : plural);
         }
 
-        /// <summary>"a", "a y b", "a, b y c".</summary>
         private static string Enumerar(IEnumerable<string> partes)
         {
+            // une una lista así: "a, b y c"
             var lista = partes.ToList();
             if (lista.Count <= 1) return string.Join("", lista);
             return string.Join(", ", lista.Take(lista.Count - 1)) + " y " + lista.Last();
@@ -500,42 +497,50 @@ namespace CapaNegocio
 
         private static string Dinero(decimal monto)
         {
+            // formato de soles: S/ 1 250.00
             return "S/ " + monto.ToString("#,0.00", CultureInfo.InvariantCulture).Replace(",", " ");
         }
 
         private static string Hora(DataRow f)
         {
+            // hora de la cita en formato 09:30
             return ((TimeSpan)f["Hora"]).ToString(@"hh\:mm");
         }
 
         private static string Fecha(DataRow f, string columna)
         {
+            // fecha en formato dd/mm/aaaa; "—" si está vacía
             return f[columna] == DBNull.Value ? "—" : Convert.ToDateTime(f[columna]).ToString("dd/MM/yyyy");
         }
 
         private static string Str(DataRow f, string columna, string siVacio = "")
         {
+            // valor de una columna como texto (o el texto indicado si está vacía)
             string v = f[columna] == DBNull.Value ? "" : Convert.ToString(f[columna], Peru);
             return v == "" ? siVacio : v;
         }
 
         private static string Recortar(string s, int max)
         {
+            // recorta el texto al máximo permitido
             return s.Length <= max ? s : s.Substring(0, max);
         }
 
         private static clsRespuestaAsistente Texto(string texto)
         {
+            // crea una respuesta solo con texto
             return new clsRespuestaAsistente { texto = texto };
         }
 
         private static clsRespuestaAsistente Tabla(string texto, List<string[]> filas)
         {
+            // crea una respuesta con texto y tabla
             return new clsRespuestaAsistente { texto = texto, tabla = filas.ToArray() };
         }
 
         private static clsRespuestaAsistente ErrorConexion(string detalle)
         {
+            // respuesta cuando no hay conexión con la BD
             return new clsRespuestaAsistente
             {
                 texto = "No pude conectarme a la base de datos. Revisa la cadena \"DentoTacnaDB\" en App.config. Detalle: " + detalle,

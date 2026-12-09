@@ -13,26 +13,30 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 {
     public partial class frmPacientes : Form
     {
+        // texto de la primera opción del filtro de programas
         private const string TodosProgramas = "Todos";
 
+        // objetos de la capa de negocio que usa el formulario
         private readonly clsPaciente_N negocio = new clsPaciente_N();
         private readonly clsOdontologo_N negocioOdontologo = new clsOdontologo_N();
         private readonly clsTratamiento_N negocioTratamiento = new clsTratamiento_N();
         private readonly clsAtencion_N negocioAtencion = new clsAtencion_N();
         private readonly clsReniec_N objReniec = new clsReniec_N();
+        // fecha en que se verificó el DNI con RENIEC (null = sin verificar)
         private DateTime? fechaVerificacionReniec = null;
 
-        /// <summary>La ficha abierta tal como está en la BD (null = paciente nuevo sin guardar).</summary>
+        // paciente abierto en la ficha (null = paciente nuevo)
         private clsPaciente pacienteActual;
         private List<clsPreguntaAnamnesis> preguntas = new List<clsPreguntaAnamnesis>();
         private bool cargando;
 
         public frmPacientes()
         {
+            // aplica el diseño, prepara cada pestaña y carga la lista de pacientes
             InitializeComponent();
             Tema.Aplicar(this);
 
-            // Pestañas largas: solo desplazamiento vertical.
+            // las pestañas solo tienen barra de desplazamiento vertical
             foreach (TabPage pagina in new[] { tabDatos, tabConsentimiento, tabPlan, tabOdontograma })
             {
                 pagina.AutoScroll = false;
@@ -41,22 +45,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 pagina.VerticalScroll.Visible = true;
                 pagina.AutoScroll = true;
             }
-            foreach (Control soloLectura in new Control[] { txtHistoria, txtEdad, txtConsPaciente, txtPlSaldo })
-                soloLectura.TabStop = false;
-
-            // Sin marcar = fecha de nacimiento desconocida.
-            dtpNacimiento.ShowCheckBox = true;
-            // Los pagos a cuenta se registran en Pagos (recibo, método y N.° de operación).
-            txtPlCuenta.Text = "0.00";
-            txtPlCuenta.Enabled = false;
-            tabPaciente.Selecting += tabPaciente_Selecting;
 
             cargando = true;
+            // cargar combos, anamnesis, odontograma, plan e imágenes
             bool conectado = CargarCombos();
             CrearAnamnesis();
             PrepararOdontograma();
             PrepararPlan();
-            PrepararAtencion();
             CargarImagenes();
             cargando = false;
 
@@ -64,12 +59,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             else LimpiarFicha();
         }
 
-        /// <summary>
-        /// Abre la ficha de un paciente (lo usa el panel principal). Con <paramref name="idCita"/> &gt; 0 va a la
-        /// pestaña Evolución con esa cita ya elegida para registrar su atención ("Marcar atendida").
-        /// </summary>
         public frmPacientes(int idPaciente, int idCita) : this()
         {
+            // abre la ficha de un paciente; si viene una cita, va a Evolución para atenderla (lo usa el panel principal)
             if (idPaciente <= 0) return;
             if (pacienteActual == null || pacienteActual.idPaciente != idPaciente)
             {
@@ -83,9 +75,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 Tema.Aviso(this, "Esa cita ya no está pendiente de atención");
         }
 
-        /// <summary>Abre Pacientes ya filtrado (lo usa la búsqueda de la barra superior).</summary>
         public frmPacientes(string busqueda) : this()
         {
+            // abre Pacientes con una búsqueda ya hecha (lo usa el buscador del panel)
             if (!string.IsNullOrWhiteSpace(busqueda))
             {
                 txtBuscar.Text = busqueda;
@@ -93,17 +85,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        // ================================================================ Lista
-
         private bool CargarCombos()
         {
-            dtpNacimiento.ValueChanged += (s, e) => CalcularEdad();
-            dtpNacimiento.CheckedChanged += (s, e) => CalcularEdad();
-            txtBuscar.KeyDown += (s, e) =>
-            {
-                if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; CargarPacientes(0); }
-            };
-            chkConsFirmado.CheckedChanged += (s, e) => MostrarEstadoConsentimiento();
+            // trae de la BD los datos de los combos y las preguntas de la anamnesis
             Tema.PintarEtiquetas(dgvPacientes, "colPrograma");
 
             List<clsTipoDocumento> tipos;
@@ -124,13 +108,12 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return false;
             }
 
+            // llenar los combos del formulario
             cboFiltroPrograma.Items.Add(TodosProgramas);
             foreach (clsPrograma p in programas) cboFiltroPrograma.Items.Add(p);
             cboFiltroPrograma.SelectedIndex = 0;
-            cboFiltroPrograma.SelectedIndexChanged += (s, e) => { if (!cargando) CargarPacientes(0); };
 
             foreach (clsTipoDocumento t in tipos) cboTipoDoc.Items.Add(t);
-            cboTipoDoc.SelectedIndexChanged += cboTipoDoc_SelectedIndexChanged;
             if (cboTipoDoc.Items.Count > 0) cboTipoDoc.SelectedIndex = 0;
 
             foreach (clsPrograma p in programas) cboPrograma.Items.Add(p);
@@ -145,9 +128,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return true;
         }
 
-        /// <summary>Busca con el texto y el programa de los filtros y deja seleccionado a <paramref name="idSeleccionar"/>.</summary>
         private void CargarPacientes(int idSeleccionar)
         {
+            // busca los pacientes con el texto y el programa elegido y los muestra en la lista
             int? idPrograma = (cboFiltroPrograma.SelectedItem as clsPrograma)?.idPrograma;
             List<clsPaciente> lista;
             try
@@ -160,6 +143,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
+            // llenar la lista y dejar seleccionado el paciente indicado
             cargando = true;
             dgvPacientes.Rows.Clear();
             DataGridViewRow seleccionar = null;
@@ -176,18 +160,34 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             else LimpiarFicha();
         }
 
+        // botón Buscar
         private void btnBuscar_Click(object sender, EventArgs e) { CargarPacientes(0); }
+
+        private void txtBuscar_KeyDown(object sender, KeyEventArgs e)
+        {
+            // al presionar Enter se busca
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            CargarPacientes(0);
+        }
+
+        private void cboFiltroPrograma_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            // al cambiar el programa se vuelve a buscar
+            if (!cargando) CargarPacientes(0);
+        }
 
         private void dgvPacientes_SelectionChanged(object sender, EventArgs e)
         {
+            // al elegir un paciente de la lista se abre su ficha
             if (cargando || dgvPacientes.CurrentRow == null || !(dgvPacientes.CurrentRow.Tag is int)) return;
             int id = (int)dgvPacientes.CurrentRow.Tag;
             if (pacienteActual == null || pacienteActual.idPaciente != id) MostrarPaciente(id);
         }
 
-        /// <summary>Un paciente nuevo solo tiene la pestaña de datos hasta que se guarda.</summary>
         private void tabPaciente_Selecting(object sender, TabControlCancelEventArgs e)
         {
+            // no deja pasar a las otras pestañas hasta guardar los datos del paciente
             if (pacienteActual == null && e.TabPage != tabDatos && !cargando)
             {
                 e.Cancel = true;
@@ -195,10 +195,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        // ===================================================== Datos personales
-
         private void MostrarPaciente(int idPaciente)
         {
+            // abre la ficha completa del paciente en todas las pestañas
             clsPaciente p;
             List<clsRespuestaAnamnesis> respuestas;
             List<clsAtencion> atenciones;
@@ -207,6 +206,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             string observacionesPlan;
             try
             {
+                // traer desde la BD los datos, antecedentes, atenciones, citas y plan
                 p = negocio.mtdObtenerPaciente(idPaciente);
                 respuestas = negocio.mtdListarAnamnesis(idPaciente);
                 atenciones = negocio.mtdListarAtenciones(idPaciente);
@@ -225,6 +225,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
+            // pasar los datos personales a los controles
             pacienteActual = p;
             fechaVerificacionReniec = p.fechaVerificacionReniec;
             cargando = true;
@@ -249,6 +250,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             txtDniResponsable.Text = p.dniResponsable;
             CalcularEdad();
 
+            // llenar las demás pestañas
             MostrarAnamnesis(respuestas, p);
             LimpiarConsentimiento(p.NombreCompleto + " — " + p.numeroDocumento);
             LimpiarOdontograma();
@@ -261,9 +263,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             ActualizarAlertas();
         }
 
-        /// <summary>Deja la ficha en blanco para un paciente nuevo.</summary>
         private void LimpiarFicha()
         {
+            // deja la ficha vacía para registrar un paciente nuevo
             pacienteActual = null;
             cargando = true;
             fechaVerificacionReniec = null;
@@ -297,8 +299,12 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             ActualizarAlertas();
         }
 
+        // al cambiar la fecha de nacimiento se recalcula la edad
+        private void dtpNacimiento_Cambio(object sender, EventArgs e) { CalcularEdad(); }
+
         private void CalcularEdad()
         {
+            // calcula la edad; si es menor de edad se muestra el responsable legal
             if (!dtpNacimiento.Checked)
             {
                 txtEdad.Text = "—";
@@ -312,6 +318,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void cboTipoDoc_SelectedIndexChanged(object sender, EventArgs e)
         {
+            // ajusta el largo y el ejemplo del documento según el tipo; RENIEC solo para DNI
             clsTipoDocumento tipo = cboTipoDoc.SelectedItem as clsTipoDocumento;
             bool dni = tipo != null && tipo.idTipoDocumento == clsTipoDocumento.DNI;
             txtNumDoc.MaxLength = tipo != null ? tipo.longitudMax : 12;
@@ -325,10 +332,12 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private async void btnReniec_Click(object sender, EventArgs e)
         {
+            // consulta el DNI en RENIEC y completa nombres y apellidos
             string dni = txtNumDoc.Text.Trim();
 
             pnlReniecOk.Visible = false;
 
+            // validar que el DNI tenga 8 dígitos
             if (dni.Length != 8 || !dni.All(c => c >= '0' && c <= '9'))
             {
                 Tema.Aviso(this, "El DNI debe tener 8 dígitos");
@@ -337,6 +346,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
             try
             {
+                // desactivar el botón mientras se consulta
                 btnReniec.Enabled = false;
                 txtNumDoc.Enabled = false;
                 btnReniec.Text = "Consultando...";
@@ -344,6 +354,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 clsRespuestaReniec respuesta =
                     await objReniec.ConsultarDni(dni);
 
+                // si RENIEC respondió, se llenan los nombres y se guarda la fecha de verificación
                 if (respuesta != null && respuesta.success &&
                     respuesta.data != null && respuesta.data.dni == dni)
                 {
@@ -373,6 +384,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             finally
             {
+                // volver a activar el botón
                 btnReniec.Enabled = true;
                 txtNumDoc.Enabled = true;
                 btnReniec.Text = "RENIEC";
@@ -381,6 +393,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnNuevo_Click(object sender, EventArgs e)
         {
+            // quita la selección y deja la ficha lista para un paciente nuevo
             cargando = true;
             dgvPacientes.CurrentCell = null;
             cargando = false;
@@ -391,8 +404,10 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnGuardar_Click(object sender, EventArgs e)
         {
+            // registra o actualiza el paciente con los datos del formulario
             clsTipoDocumento tipo = cboTipoDoc.SelectedItem as clsTipoDocumento;
             clsPrograma programa = cboPrograma.SelectedItem as clsPrograma;
+            // armar el paciente con lo que se escribió en el formulario
             var p = new clsPaciente
             {
                 idPaciente = pacienteActual != null ? pacienteActual.idPaciente : 0,
@@ -412,6 +427,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 dniResponsable = txtDniResponsable.Text,
             };
 
+            // guardar con la capa de negocio; si algo está mal se muestra el motivo
             bool nuevo = p.idPaciente == 0;
             string mensaje;
             try
@@ -428,10 +444,10 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 return;
             }
 
+            // recargar la lista con el paciente guardado; si no aparece por el filtro, se quita el filtro
             CargarPacientes(p.idPaciente);
             if (pacienteActual == null || pacienteActual.idPaciente != p.idPaciente)
             {
-                // Los filtros lo ocultaban: se quitan para mostrarlo.
                 cargando = true;
                 txtBuscar.Clear();
                 cboFiltroPrograma.SelectedIndex = 0;
@@ -443,6 +459,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnEliminar_Click(object sender, EventArgs e)
         {
+            // da de baja al paciente después de confirmar (no se borra)
             if (pacienteActual == null) return;
             if (MessageBox.Show("¿Dar de baja a " + pacienteActual.NombreCompleto + " (" + pacienteActual.numeroHistoria + ")?\n\n" +
                                 "Deja de aparecer en la lista, pero sus citas, atenciones y pagos se conservan.",
@@ -464,6 +481,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private static void Seleccionar<T>(ComboBox combo, Func<T, bool> coincide) where T : class
         {
+            // selecciona en el combo el elemento que cumple la condición
             combo.SelectedIndex = -1;
             for (int i = 0; i < combo.Items.Count; i++)
             {
@@ -478,40 +496,43 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void MostrarErrorBD(string accion, Exception ex)
         {
+            // mensaje cuando no se puede conectar con la base de datos
             MessageBox.Show("No se pudo " + accion + ".\n\n" + ex.Message +
                             "\n\nRevise que la base de datos esté creada y la cadena \"DentoTacnaDB\" de App.config.",
                             "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
-        // ============================================================ Anamnesis
-
+        // controles de la anamnesis que se crean por código, uno por pregunta
         private readonly List<Guna2RadioButton> respuestasSi = new List<Guna2RadioButton>();
         private readonly List<Guna2RadioButton> respuestasNo = new List<Guna2RadioButton>();
         private readonly List<Guna2TextBox> detalles = new List<Guna2TextBox>();
         private readonly List<Panel> filasAnamnesis = new List<Panel>();
 
-        /// <summary>Una fila SÍ/NO por cada pregunta activa de dbo.PreguntaAnamnesis.</summary>
         private void CrearAnamnesis()
         {
+            // crea una fila por cada pregunta de la BD con sus opciones SÍ / NO y el detalle
             pnlPreguntas.SuspendLayout();
             for (int i = 0; i < preguntas.Count; i++)
             {
                 clsPreguntaAnamnesis q = preguntas[i];
                 var fila = new Panel { Location = new Point(0, i * 36), Size = new Size(pnlPreguntas.ClientSize.Width, 36), BackColor = Color.White, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+                // línea separadora debajo de cada fila
                 fila.Paint += (s, e) =>
                 {
                     using (var pen = new Pen(Color.FromArgb(238, 242, 244)))
                         e.Graphics.DrawLine(pen, 0, ((Panel)s).Height - 1, ((Panel)s).Width, ((Panel)s).Height - 1);
                 };
+                // número, pregunta, opciones y caja de detalle
                 var n = new Label { Text = (i + 1) + ".", Location = new Point(6, 9), Size = new Size(26, 17), ForeColor = Tema.Suave, TextAlign = ContentAlignment.TopRight, BackColor = Color.Transparent };
                 var preg = new Label { Text = q.pregunta, Location = new Point(38, 9), AutoSize = true, ForeColor = Tema.Texto, BackColor = Color.Transparent };
                 var si = new Guna2RadioButton { Text = "SÍ", Location = new Point(350, 8), AutoSize = true };
                 var no = new Guna2RadioButton { Text = "NO", Location = new Point(410, 8), AutoSize = true, Checked = true };
                 string ayuda = string.IsNullOrEmpty(q.textoAyuda) ? "Detalle (opcional)" : q.textoAyuda;
                 var det = new Guna2TextBox { Location = new Point(476, 3), Size = new Size(fila.Width - 486, 30), PlaceholderText = ayuda, MaxLength = 200, Enabled = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-                si.CheckedChanged += (s, e) => ActualizarAlertas();
-                det.TextChanged += (s, e) => ActualizarAlertas();
+                si.CheckedChanged += Anamnesis_Cambio;
+                det.TextChanged += Anamnesis_Cambio;
 
+                // agregar la fila al panel y guardar sus controles para leerlos después
                 fila.Controls.AddRange(new Control[] { n, preg, si, no, det });
                 pnlPreguntas.Controls.Add(fila);
                 respuestasSi.Add(si);
@@ -521,12 +542,14 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
             pnlPreguntas.ResumeLayout();
             Tema.Aplicar(pnlPreguntas);
-            txtOtros.MaxLength = 500;
-            txtOtros.TextChanged += (s, e) => ActualizarAlertas();
         }
+
+        // al cambiar una respuesta se actualizan las alertas
+        private void Anamnesis_Cambio(object sender, EventArgs e) { ActualizarAlertas(); }
 
         private void MostrarAnamnesis(List<clsRespuestaAnamnesis> respuestas, clsPaciente p)
         {
+            // marca las respuestas guardadas del paciente
             for (int i = 0; i < preguntas.Count; i++)
             {
                 clsRespuestaAnamnesis r = respuestas.FirstOrDefault(x => x.idPregunta == preguntas[i].idPregunta);
@@ -541,14 +564,15 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void MostrarUltimaAnamnesis(DateTime? fecha, string odontologo)
         {
+            // muestra cuándo se actualizó la anamnesis por última vez
             lblUltimaAnamnesis.Text = fecha == null ? "Sin registrar"
                 : "Última actualización: " + fecha.Value.ToString("dd/MM/yyyy HH:mm") +
                   (string.IsNullOrEmpty(odontologo) ? "" : " · " + odontologo);
         }
 
-        /// <summary>Lo que está marcado en pantalla (una respuesta por pregunta).</summary>
         private List<clsRespuestaAnamnesis> RespuestasEnPantalla()
         {
+            // lee las respuestas marcadas en el formulario
             var lista = new List<clsRespuestaAnamnesis>();
             for (int i = 0; i < preguntas.Count; i++)
             {
@@ -562,9 +586,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return lista;
         }
 
-        /// <summary>Lo marcado SÍ en la anamnesis se muestra como alerta roja arriba de la ficha.</summary>
         private void ActualizarAlertas()
         {
+            // resalta las respuestas "SÍ" y muestra el texto de alertas médicas
             if (cargando) return;
             for (int i = 0; i < preguntas.Count; i++)
             {
@@ -579,6 +603,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnGuardarAnamnesis_Click(object sender, EventArgs e)
         {
+            // guarda los antecedentes del paciente
             if (pacienteActual == null) return;
             string mensaje;
             try
@@ -594,6 +619,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 MostrarErrorBD("guardar la anamnesis", ex);
                 return;
             }
+            // actualizar la fecha de la última anamnesis en pantalla
             pacienteActual.anamnesisOtros = txtOtros.Text.Trim();
             pacienteActual.fechaAnamnesis = DateTime.Now;
             pacienteActual.odontologoAnamnesis = null;
@@ -601,8 +627,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             Tema.Aviso(this, "Anamnesis guardada");
         }
 
-        // ========================================================== Odontograma
-
+        // estados de cada pieza dental, con su nombre y su color
         private static readonly string[] EstadosPieza = { "sano", "caries", "restaurado", "endodoncia", "corona", "implante", "brackets", "extraccion", "ausente" };
         private static readonly string[] NombresEstado = { "Sano", "Caries", "Restaurado", "Endodoncia", "Corona", "Implante", "Bracket", "Extracción indicada", "Ausente" };
         private static readonly Color[] ColoresEstado =
@@ -611,11 +636,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             Color.FromArgb(184, 134, 11), Color.FromArgb(78, 100, 112), Color.FromArgb(15, 124, 128), Color.White, Color.FromArgb(238, 242, 244)
         };
 
+        // estado de cada pieza en el odontograma inicial y el final
         private readonly Dictionary<string, Dictionary<int, string>> odontograma = new Dictionary<string, Dictionary<int, string>>
         {
             { "inicial", new Dictionary<int, string>() },
             { "final", new Dictionary<int, string>() }
         };
+        // odontograma que se está viendo, estado elegido en la paleta y zona de cada diente para los clics
         private string odontogramaActual = "inicial";
         private string estadoElegido = "caries";
         private readonly Dictionary<int, Rectangle> zonasDientes = new Dictionary<int, Rectangle>();
@@ -623,6 +650,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void PrepararOdontograma()
         {
+            // crea los botones de la paleta de estados y la leyenda
             for (int i = 0; i < EstadosPieza.Length; i++)
             {
                 var b = new Guna2Button
@@ -645,11 +673,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                     Cursor = Cursors.Hand,
                     BackColor = Color.Transparent
                 };
+                // al hacer clic en un botón se elige ese estado
                 b.HoverState.FillColor = Tema.Hover;
                 b.Click += (s, e) => { estadoElegido = (string)((Control)s).Tag; MarcarPaleta(); };
                 flpPaleta.Controls.Add(b);
                 botonesPaleta.Add(b);
 
+                // leyenda con el color de cada estado
                 var ley = new Label
                 {
                     Text = "     " + NombresEstado[i],
@@ -665,22 +695,14 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 flpLeyenda.Controls.Add(ley);
             }
             MarcarPaleta();
-
-            pnlDientes.Paint += pnlDientes_Paint;
-            pnlDientes.MouseClick += pnlDientes_MouseClick;
-            pnlDientes.MouseMove += (s, e) =>
-            {
-                bool sobre = false;
-                foreach (var z in zonasDientes.Values) if (z.Contains(e.Location)) { sobre = true; break; }
-                pnlDientes.Cursor = sobre ? Cursors.Hand : Cursors.Default;
-            };
-            pnlDientes.Resize += (s, e) => pnlDientes.Invalidate();
+            // evita que el dibujo de los dientes parpadee
             typeof(Panel).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .SetValue(pnlDientes, true, null);
         }
 
         private static Image Muestra(Color color, string estado)
         {
+            // cuadrito de color para la paleta y la leyenda
             var bmp = new Bitmap(12, 12);
             using (var g = Graphics.FromImage(bmp))
             {
@@ -693,6 +715,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void MarcarPaleta()
         {
+            // resalta el estado elegido en la paleta
             foreach (var b in botonesPaleta)
             {
                 bool activo = (string)b.Tag == estadoElegido;
@@ -704,11 +727,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnOdoTipo_Click(object sender, EventArgs e)
         {
+            // cambia entre el odontograma inicial y el final
             MostrarTipoOdontograma(sender == btnOdoInicial ? "inicial" : "final");
         }
 
         private void MostrarTipoOdontograma(string tipo)
         {
+            // muestra el odontograma elegido y redibuja los dientes
             odontogramaActual = tipo;
             EstiloSegmento(btnOdoInicial, tipo == "inicial");
             EstiloSegmento(btnOdoFinal, tipo == "final");
@@ -720,6 +745,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private static void EstiloSegmento(Guna2Button b, bool activo)
         {
+            // estilo del botón Inicial / Final según esté activo
             b.FillColor = activo ? Tema.Marca : Color.White;
             b.ForeColor = activo ? Color.White : Tema.Texto;
             b.BorderThickness = activo ? 0 : 1;
@@ -729,15 +755,16 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private static int[] Rango(int desde, int hasta)
         {
+            // lista de números de pieza en orden (ascendente o descendente)
             var r = new List<int>();
             if (desde > hasta) for (int i = desde; i >= hasta; i--) r.Add(i);
             else for (int i = desde; i <= hasta; i++) r.Add(i);
             return r.ToArray();
         }
 
-        /// <summary>Dibuja el odontograma con numeración FDI: 32 piezas permanentes y 20 temporales.</summary>
         private void pnlDientes_Paint(object sender, PaintEventArgs e)
         {
+            // dibuja los dientes con la numeración FDI: permanentes y temporales, superiores e inferiores
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             zonasDientes.Clear();
@@ -755,6 +782,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             int y = 6;
             var fuenteNum = new Font("Segoe UI", 7.5F);
 
+            // dibujar cada fila: título, número de cada pieza y su caja con el color del estado
             for (int f = 0; f < filas.Length; f++)
             {
                 var fila = filas[f];
@@ -787,6 +815,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                         TextRenderer.DrawText(g, n.ToString(), fuenteNum, new Rectangle(x0 + i * paso, yNum, paso, 13), Tema.Suave, TextFormatFlags.HorizontalCenter);
                         var caja = new Rectangle(x, yCaja, anchoCaja, altoCaja);
                         DibujarPieza(g, caja, EstadoPieza(n));
+                        // se guarda la zona de la pieza para saber cuándo se le hace clic
                         zonasDientes[n] = Rectangle.Inflate(caja, 2, 8);
                     }
                 }
@@ -802,12 +831,14 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private string EstadoPieza(int n)
         {
+            // estado de una pieza (si no tiene, está sana)
             string est;
             return odontograma[odontogramaActual].TryGetValue(n, out est) ? est : "sano";
         }
 
         private static void DibujarPieza(Graphics g, Rectangle r, string estado)
         {
+            // dibuja una pieza con el color de su estado; ausente y extracción llevan una X
             int i = Array.IndexOf(EstadosPieza, estado);
             Color relleno = ColoresEstado[Math.Max(0, i)];
             Color borde = estado == "sano" || estado == "ausente" ? Color.FromArgb(154, 170, 178)
@@ -835,6 +866,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void pnlDientes_MouseClick(object sender, MouseEventArgs e)
         {
+            // al hacer clic en una pieza se le pone el estado elegido
             foreach (var z in zonasDientes)
             {
                 if (!z.Value.Contains(e.Location)) continue;
@@ -845,8 +877,18 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
+        private void pnlDientes_MouseMove(object sender, MouseEventArgs e)
+        {
+            // muestra la mano al pasar sobre una pieza
+            pnlDientes.Cursor = zonasDientes.Values.Any(z => z.Contains(e.Location)) ? Cursors.Hand : Cursors.Default;
+        }
+
+        // al cambiar el tamaño se vuelven a dibujar los dientes
+        private void pnlDientes_Resize(object sender, EventArgs e) { pnlDientes.Invalidate(); }
+
         private void btnCopiarInicial_Click(object sender, EventArgs e)
         {
+            // copia el odontograma inicial al final
             odontograma["final"] = new Dictionary<int, string>(odontograma["inicial"]);
             if (odontogramaActual == "final") pnlDientes.Invalidate();
             Tema.Aviso(this, "Se copió el odontograma inicial al final");
@@ -854,12 +896,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnGuardarOdo_Click(object sender, EventArgs e)
         {
-            // TODO (pendiente BD): guardar en Odontograma / OdontogramaPieza.
+            // pendiente: el odontograma todavía no se guarda en la BD, solo muestra el aviso
             Tema.Aviso(this, "Odontograma " + odontogramaActual + " guardado");
         }
 
         private void btnImprimirOdo_Click(object sender, EventArgs e)
         {
+            // imprime el odontograma con los datos del paciente
             var bmp = new Bitmap(pnlDientes.Width, pnlDientes.Height);
             pnlDientes.DrawToBitmap(bmp, new Rectangle(Point.Empty, pnlDientes.Size));
             string paciente = txtNombres.Text + " " + txtApellidos.Text;
@@ -877,10 +920,12 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             bmp.Dispose();
         }
 
-        // ======================================================= Consentimiento
+        // al marcar "firmado" se actualiza la etiqueta del consentimiento
+        private void chkConsFirmado_CheckedChanged(object sender, EventArgs e) { MostrarEstadoConsentimiento(); }
 
         private void MostrarEstadoConsentimiento()
         {
+            // etiqueta "Firmado" o "Pendiente de firma"
             bool firmado = chkConsFirmado.Checked;
             tagConsEstado.Text = firmado ? "Firmado" : "Pendiente de firma";
             tagConsEstado.Width = firmado ? 80 : 130;
@@ -891,17 +936,18 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void btnGuardarCons_Click(object sender, EventArgs e)
         {
+            // pendiente: valida los campos obligatorios, pero el consentimiento todavía no se guarda en la BD
             if (cboConsOdontologo.SelectedIndex < 0 || txtConsDiagnostico.Text.Trim() == "" || txtConsProcedimiento.Text.Trim() == "")
             {
                 MessageBox.Show("Complete los campos obligatorios (*).", "DentoTacna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            // TODO (pendiente BD): guardar en la tabla Consentimiento.
             Tema.Aviso(this, "Consentimiento guardado");
         }
 
         private void btnImprimirCons_Click(object sender, EventArgs e)
         {
+            // imprime el consentimiento informado con los datos escritos y los espacios para las firmas
             Tema.VistaImpresion("Consentimiento informado", (s, ev) =>
             {
                 var g = ev.Graphics;
@@ -911,12 +957,14 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 using (var negrita = new Font("Segoe UI", 10F, FontStyle.Bold))
                 using (var normal = new Font("Segoe UI", 10F))
                 {
+                    // escribe un texto y baja a la siguiente línea
                     Action<string, Font, float> linea = (texto, fuente, extra) =>
                     {
                         var tam = g.MeasureString(texto, fuente, area.Width);
                         g.DrawString(texto, fuente, Brushes.Black, new RectangleF(area.Left, y, area.Width, tam.Height));
                         y += tam.Height + extra;
                     };
+                    // contenido del documento
                     linea("CONSENTIMIENTO INFORMADO PARA TRATAMIENTO ODONTOLÓGICO", titulo, 4);
                     linea("Clínica DentoTacna — Implantología y Ortodoncia · Tacna", normal, 16);
                     linea("Paciente: " + txtConsPaciente.Text, normal, 4);
@@ -929,6 +977,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                     linea("Declaraciones del paciente", negrita, 2);
                     foreach (var chk in new[] { chkDeclExplicacion, chkDeclFotos, chkDeclPresupuesto })
                         linea((chk.Checked ? "[X] " : "[  ] ") + chk.Text, normal, 2);
+                    // lugar, fecha y líneas para las firmas
                     y += 50;
                     linea(txtConsLugar.Text, normal, 50);
                     g.DrawLine(Pens.Black, area.Left, y, area.Left + 220, y);
@@ -940,9 +989,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             });
         }
 
-        /// <summary>El consentimiento aún no se guarda en la BD: se deja en blanco al cambiar de paciente.</summary>
         private void LimpiarConsentimiento(string paciente)
         {
+            // deja vacío el consentimiento con el nombre del paciente
             txtConsPaciente.Text = paciente;
             cboConsOdontologo.SelectedIndex = cboConsOdontologo.Items.Count > 0 ? 0 : -1;
             foreach (Guna2TextBox t in new[] { txtConsDiagnostico, txtConsProcedimiento, txtConsRiesgos, txtConsAlternativas, txtConsConsecuencias })
@@ -952,47 +1001,47 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             MostrarEstadoConsentimiento();
         }
 
-        /// <summary>El odontograma aún no se guarda en la BD: empieza vacío para cada paciente.</summary>
         private void LimpiarOdontograma()
         {
+            // deja vacíos los odontogramas inicial y final
             odontograma["inicial"] = new Dictionary<int, string>();
             odontograma["final"] = new Dictionary<int, string>();
             MostrarTipoOdontograma("inicial");
         }
 
-        // ================================================== Plan de tratamiento
-
+        // tratamientos del plan del paciente abierto
         private List<clsPlanDetalle> plan = new List<clsPlanDetalle>();
 
         private void PrepararPlan()
         {
+            // valores iniciales del formulario del plan
             Tema.PintarEtiquetas(dgvPlan, "colPlanFirma");
-            dgvPlan.CellPainting += PintarBotonAbonar;
-            dgvPlan.CellFormatting += (s, e) =>
-            {
-                if (e.RowIndex >= 0 && e.ColumnIndex == colPlanSaldo.Index && Convert.ToString(e.Value) == "Pagado")
-                {
-                    e.CellStyle.ForeColor = Tema.Ok;
-                    e.CellStyle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-                }
-            };
-            cboPlTratamiento.SelectedIndexChanged += (s, e) =>
-            {
-                clsTratamiento t = cboPlTratamiento.SelectedItem as clsTratamiento;
-                if (t == null) return;
-                txtPlTotal.Text = t.precio.ToString("0.00");
-                CalcularSaldoPlan();
-            };
-            txtPlTotal.TextChanged += (s, e) => CalcularSaldoPlan();
-            txtPlanDesc.MaxLength = 500;
-            txtPlPieza.MaxLength = 2;
             if (cboPlDoctor.Items.Count > 0) cboPlDoctor.SelectedIndex = 0;
             dtpPlFecha.Value = DateTime.Today;
             CalcularSaldoPlan();
         }
 
+        private void dgvPlan_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            // muestra en verde los tratamientos ya pagados
+            if (e.RowIndex < 0 || e.ColumnIndex != colPlanSaldo.Index || Convert.ToString(e.Value) != "Pagado") return;
+            e.CellStyle.ForeColor = Tema.Ok;
+            e.CellStyle.Font = Tema.FuenteNegrita;
+        }
+
+        private void cboPlTratamiento_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            // al elegir un tratamiento se pone su precio como total
+            clsTratamiento t = cboPlTratamiento.SelectedItem as clsTratamiento;
+            if (t != null) txtPlTotal.Text = t.precio.ToString("0.00");
+        }
+
+        // al cambiar el total se recalcula el saldo
+        private void txtPlTotal_TextChanged(object sender, EventArgs e) { CalcularSaldoPlan(); }
+
         private void MostrarPlan(List<clsPlanDetalle> filas, string observaciones)
         {
+            // guarda el plan y lo muestra en la tabla
             plan = filas;
             txtPlanDesc.Text = observaciones;
             DibujarPlan();
@@ -1000,6 +1049,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void DibujarPlan()
         {
+            // llena la tabla del plan y calcula total, a cuenta y saldo
             dgvPlan.Rows.Clear();
             decimal total = 0, cuenta = 0;
             foreach (clsPlanDetalle p in plan)
@@ -1014,6 +1064,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                                  p.saldo > 0 ? "Abonar" : "");
             }
             dgvPlan.ClearSelection();
+            // mostrar los totales alineados a la derecha
             lblTotalPlan.Text = "Total: " + Tema.Dinero(total);
             lblCuentaPlan.Text = "A cuenta: " + Tema.Dinero(cuenta);
             lblSaldoPlan.Text = "Saldo: " + Tema.Dinero(total - cuenta);
@@ -1024,6 +1075,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void PintarBotonAbonar(object sender, DataGridViewCellPaintingEventArgs e)
         {
+            // dibuja el botón "Abonar" en los tratamientos con saldo
             if (e.RowIndex < 0 || e.ColumnIndex != colPlanAbonar.Index) return;
             e.PaintBackground(e.CellBounds, true);
             if (Convert.ToString(e.Value) != "")
@@ -1041,9 +1093,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             e.Handled = true;
         }
 
-        /// <summary>Los pagos se registran en el módulo Pagos (emite el recibo con método y N.° de operación).</summary>
         private void dgvPlan_CellClick(object sender, DataGridViewCellEventArgs e)
         {
+            // al pulsar "Abonar" indica el saldo y que el pago se registra en Pagos
             if (e.RowIndex < 0 || e.ColumnIndex != colPlanAbonar.Index || e.RowIndex >= plan.Count) return;
             clsPlanDetalle item = plan[e.RowIndex];
             if (item.saldo <= 0) return;
@@ -1054,14 +1106,17 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void CalcularSaldoPlan()
         {
+            // el saldo de un tratamiento nuevo es su total (aún no tiene pagos)
             txtPlSaldo.Text = Tema.Numero(txtPlTotal.Text).ToString("0.00");
         }
 
         private void btnAgregarPlan_Click(object sender, EventArgs e)
         {
+            // agrega un tratamiento al plan del paciente
             if (pacienteActual == null) return;
             clsOdontologo doctor = cboPlDoctor.SelectedItem as clsOdontologo;
             clsTratamiento tratamiento = cboPlTratamiento.SelectedItem as clsTratamiento;
+            // armar el tratamiento con los datos del formulario
             var d = new clsPlanDetalle
             {
                 idPaciente = pacienteActual.idPaciente,
@@ -1073,6 +1128,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 firmaPaciente = chkPlFirma.Checked,
             };
 
+            // guardar con la capa de negocio y recargar la tabla del plan
             string mensaje;
             try
             {
@@ -1088,15 +1144,15 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 MostrarErrorBD("agregar el tratamiento al plan", ex);
                 return;
             }
+            // limpiar los campos para el siguiente tratamiento
             txtPlPieza.Clear();
             chkPlFirma.Checked = false;
             Tema.Aviso(this, "Tratamiento agregado al plan");
         }
 
-        // ============================================================ Evolución
-
         private void MostrarEvolucion(List<clsAtencion> atenciones)
         {
+            // llena la tabla de la historia clínica con las atenciones del paciente
             dgvHistoria.Rows.Clear();
             foreach (clsAtencion a in atenciones)
             {
@@ -1106,7 +1162,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             dgvHistoria.ClearSelection();
         }
 
-        /// <summary>Elemento del combo de citas por atender.</summary>
+        // cita que se muestra en el combo de "Nueva atención" con día, hora, tratamiento y odontólogo
         private sealed class CitaPorAtender
         {
             public clsCita Cita;
@@ -1117,34 +1173,29 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
+        // opción para registrar una atención sin cita
         private const string SinCita = "Sin cita (atención directa)";
 
-        private void PrepararAtencion()
+        private void cboAtCita_SelectedIndexChanged(object sender, EventArgs e)
         {
-            txtMotivo.MaxLength = 200;
-            txtDiagnostico.MaxLength = 300;
-            txtProcedimiento.MaxLength = 1000;
-            cboAtCita.SelectedIndexChanged += (s, e) =>
-            {
-                CitaPorAtender item = cboAtCita.SelectedItem as CitaPorAtender;
-                if (item == null) return;
-                // Se propone lo de la cita; el odontólogo puede corregirlo antes de guardar.
-                Seleccionar<clsOdontologo>(cboAtOdontologo, o => o.idOdontologo == item.Cita.idOdontologo);
-                txtAtPieza.Text = clsPaciente_N.EsPiezaFdi(item.Cita.piezaDental ?? "") ? item.Cita.piezaDental : "";
-                if (txtMotivo.Text.Trim() == "") txtMotivo.Text = item.Cita.tratamiento;
-            };
+            // al elegir una cita se llenan el odontólogo, la pieza y el motivo
+            CitaPorAtender item = cboAtCita.SelectedItem as CitaPorAtender;
+            if (item == null) return;
+            Seleccionar<clsOdontologo>(cboAtOdontologo, o => o.idOdontologo == item.Cita.idOdontologo);
+            txtAtPieza.Text = clsPaciente_N.EsPiezaFdi(item.Cita.piezaDental ?? "") ? item.Cita.piezaDental : "";
+            if (txtMotivo.Text.Trim() == "") txtMotivo.Text = item.Cita.tratamiento;
         }
 
-        /// <summary>Llena el combo de citas pendientes y deja el formulario de nueva atención en blanco.</summary>
-        /// <param name="idCita">Cita a dejar seleccionada (0 = la primera de hoy, si hay).</param>
         private void LimpiarNuevaAtencion(List<clsCita> citas, int idCita = 0)
         {
+            // limpia "Nueva atención" y llena el combo con las citas por atender
             txtMotivo.Clear();
             txtDiagnostico.Clear();
             txtProcedimiento.Clear();
             txtAtPieza.Clear();
             cboAtOdontologo.SelectedIndex = -1;
 
+            // se elige la cita indicada o, si no, la primera de hoy
             cboAtCita.Items.Clear();
             cboAtCita.Items.Add(SinCita);
             int elegir = 0;
@@ -1157,9 +1208,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             if (elegir == 0 && cboAtOdontologo.Items.Count > 0) cboAtOdontologo.SelectedIndex = 0;
         }
 
-        /// <summary>Deja seleccionada una cita en el formulario de nueva atención (true si estaba pendiente).</summary>
         public bool SeleccionarCitaPorAtender(int idCita)
         {
+            // elige en el combo la cita indicada (false si ya no está pendiente)
             for (int i = 0; i < cboAtCita.Items.Count; i++)
             {
                 CitaPorAtender item = cboAtCita.Items[i] as CitaPorAtender;
@@ -1172,15 +1223,13 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             return false;
         }
 
-        /// <summary>
-        /// Guarda la atención en la historia clínica. Si se eligió una cita, esa cita queda como
-        /// Atendida en la misma transacción (o se guardan las dos cosas o ninguna).
-        /// </summary>
         private void btnAgregarAtencion_Click(object sender, EventArgs e)
         {
+            // registra la atención; si tiene cita, la cita queda como "Atendida"
             if (pacienteActual == null) return;
             CitaPorAtender item = cboAtCita.SelectedItem as CitaPorAtender;
             clsOdontologo doctor = cboAtOdontologo.SelectedItem as clsOdontologo;
+            // armar la atención; si viene de una cita toma su fecha
             var a = new clsAtencion
             {
                 idPaciente = pacienteActual.idPaciente,
@@ -1193,6 +1242,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 procedimiento = txtProcedimiento.Text,
             };
 
+            // guardar con la capa de negocio y volver a leer las atenciones y las citas pendientes
             string mensaje;
             List<clsAtencion> atenciones;
             List<clsCita> citas;
@@ -1211,23 +1261,17 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 MostrarErrorBD("registrar la atención", ex);
                 return;
             }
+            // actualizar la tabla y limpiar el formulario
             MostrarEvolucion(atenciones);
             LimpiarNuevaAtencion(citas);
             Tema.Aviso(this, item != null ? "Atención registrada y cita marcada como atendida" : "Atención registrada");
         }
 
-        // ============================================================= Imágenes
-
-        private void CargarImagenes(bool ejemplo = false)
+        private void CargarImagenes()
         {
+            // deja solo la tarjeta "Agregar imagen" en la galería
             flpImagenes.Controls.Clear();
-            if (ejemplo)
-            {
-                flpImagenes.Controls.Add(Miniatura("Periapical pieza 14", "05/11/2026", "Radiografía", null, false));
-                flpImagenes.Controls.Add(Miniatura("Periapical pieza 36", "12/09/2026", "Radiografía", null, false));
-                flpImagenes.Controls.Add(Miniatura("Foto intraoral inicial", "05/11/2026", "Foto", null, true));
-            }
-            var agregar = Miniatura("Agregar imagen", "JPG, PNG o PDF", "+", null, false);
+            var agregar = Miniatura("Agregar imagen", "JPG, PNG o PDF", "+", null);
             agregar.Name = "pnlAgregarImagen";
             ((Guna2GradientPanel)agregar.Controls[0]).FillColor = Tema.Superficie2;
             ((Guna2GradientPanel)agregar.Controls[0]).FillColor2 = Tema.Superficie2;
@@ -1241,6 +1285,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private static IEnumerable<Control> Descendientes(Control c)
         {
+            // devuelve todos los controles que hay dentro de otro
             foreach (Control h in c.Controls)
             {
                 yield return h;
@@ -1248,8 +1293,9 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             }
         }
 
-        private Guna2Panel Miniatura(string titulo, string subtitulo, string tipo, Image imagen, bool foto)
+        private Guna2Panel Miniatura(string titulo, string subtitulo, string tipo, Image imagen)
         {
+            // crea la tarjeta de una imagen con su vista previa, título y fecha
             var tarjeta = new Guna2Panel
             {
                 Size = new Size(176, 156),
@@ -1265,8 +1311,8 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
             {
                 Location = new Point(1, 1),
                 Size = new Size(174, 100),
-                FillColor = foto ? Color.FromArgb(201, 166, 142) : Color.FromArgb(47, 59, 64),
-                FillColor2 = foto ? Color.FromArgb(232, 211, 194) : Color.FromArgb(86, 101, 108),
+                FillColor = Color.FromArgb(47, 59, 64),
+                FillColor2 = Color.FromArgb(86, 101, 108),
                 GradientMode = LinearGradientMode.ForwardDiagonal,
                 BorderRadius = 7,
                 CustomizableEdges = { BottomLeft = false, BottomRight = false }
@@ -1276,10 +1322,11 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 Dock = DockStyle.Fill,
                 Text = tipo,
                 TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = foto ? Color.FromArgb(107, 79, 61) : Color.FromArgb(201, 213, 218),
+                ForeColor = Color.FromArgb(201, 213, 218),
                 BackColor = Color.Transparent,
                 Font = Tema.FuenteChica
             };
+            // si hay imagen se muestra; si no (PDF), se muestra el tipo
             if (imagen != null)
             {
                 var pic = new PictureBox { Dock = DockStyle.Fill, Image = imagen, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent };
@@ -1299,6 +1346,7 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
 
         private void AgregarImagen_Click(object sender, EventArgs e)
         {
+            // elige una imagen o PDF y la agrega a la galería de la ficha
             using (var dlg = new OpenFileDialog { Filter = "Imágenes y PDF|*.jpg;*.jpeg;*.png;*.pdf", Title = "Agregar imagen a la ficha" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
@@ -1308,37 +1356,28 @@ namespace PROYECTOGRUPAL_SISTEMA_CLINICO_DENTOTACNA
                 {
                     using (var original = Image.FromFile(dlg.FileName)) img = new Bitmap(original);
                 }
-                // TODO (pendiente BD): copiar el archivo a la carpeta de la clínica y registrarlo en PacienteImagen.
                 var mini = Miniatura(Path.GetFileNameWithoutExtension(dlg.FileName), DateTime.Now.ToString("dd/MM/yyyy"),
-                                     ext == ".pdf" ? "PDF" : "Imagen", img, false);
+                                     ext == ".pdf" ? "PDF" : "Imagen", img);
                 flpImagenes.Controls.Add(mini);
                 flpImagenes.Controls.SetChildIndex(mini, flpImagenes.Controls.Count - 2);
                 Tema.Aviso(this, "Imagen agregada a la ficha");
             }
         }
 
-        private void txtTelefono_KeyPress(object sender, KeyPressEventArgs e)
+        private void SoloDigitos_KeyPress(object sender, KeyPressEventArgs e)
         {
-            if(!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar))
-            {
-                e.Handled = true;  
-            }
-        }
-
-        private void txtDniResponsable_KeyPress(object sender, KeyPressEventArgs e)
-        {
-            if (!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar))
-            {
-                e.Handled = true;
-            }
+            // solo deja escribir números
+            e.Handled = !char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar);
         }
 
         private void txtNumDoc_KeyPress(object sender, KeyPressEventArgs e)
         {
-            if (!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar))
-            {
-                e.Handled = true;
-            }
+            // el DNI solo acepta números; los otros documentos aceptan letras, números, "-" y "."
+            clsTipoDocumento tipo = cboTipoDoc.SelectedItem as clsTipoDocumento;
+            if (tipo != null && tipo.idTipoDocumento == clsTipoDocumento.DNI)
+                SoloDigitos_KeyPress(sender, e);
+            else
+                e.Handled = !char.IsLetterOrDigit(e.KeyChar) && !char.IsControl(e.KeyChar) && e.KeyChar != '-' && e.KeyChar != '.';
         }
     }
 }
