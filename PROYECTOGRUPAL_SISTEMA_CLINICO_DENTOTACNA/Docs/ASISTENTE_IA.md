@@ -173,13 +173,13 @@ Commit de la Fase 1: `373c394` (sin `App.config`, para no cambiar la conexión d
 
 | Herramienta | Parámetros | Consulta |
 |---|---|---|
-| `citas_del_dia` | `fecha` (AAAA-MM-DD) | `mtdCitasPorFecha` |
-| `buscar_paciente` | `texto` | `mtdBuscarPaciente` |
-| `saldo_paciente` | `id_paciente` | `mtdSaldoPaciente` |
-| `pacientes_con_saldo` | — | `mtdPacientesConSaldo` |
-| `cobrado_del_dia` | `fecha` | `mtdCobrado` |
-| `alertas_paciente` | `id_paciente` | `mtdAlertasPaciente` |
-| `ultima_visita` | `id_paciente` | `mtdUltimaVisita` |
+| `citas_del_dia`       | `fecha` (AAAA-MM-DD)  | `mtdCitasPorFecha` |
+| `buscar_paciente`     | `texto`               | `mtdBuscarPaciente` |
+| `saldo_paciente`      | `id_paciente`         | `mtdSaldoPaciente` |
+| `pacientes_con_saldo` | —                     | `mtdPacientesConSaldo` |
+| `cobrado_del_dia`     | `fecha`               | `mtdCobrado` |
+| `alertas_paciente`    | `id_paciente`         | `mtdAlertasPaciente` |
+| `ultima_visita`       | `id_paciente`         | `mtdUltimaVisita` |
 
 **Cómo responde una pregunta** (ciclo de herramientas, máx. 8 vueltas):
 1. Envía la pregunta, las instrucciones del sistema (con la fecha de hoy) y las 7 herramientas.
@@ -328,6 +328,14 @@ y `bin/` y `obj/` están en `.gitignore`.
    - la petición declara las 12 herramientas y en `citas_rango` solo `desde` y `hasta` son obligatorios.
 
 **No probado todavía:** preguntas reales a Claude con las herramientas nuevas (requiere abrir la app con la API key).
+
+---
+
+## 08/12/2026 — Código del asistente comentado por bloques
+
+- Todos los archivos del asistente tienen comentarios cortos para explicarlos en la exposición: `clsRespuestaAsistente`, `clsAsistente_D`, `IProveedorIA`, `clsAsistente_N`, `ProveedorClaude` y `frmAsistente`.
+- Estilo: una línea al inicio de cada método (qué hace) y una antes de cada bloque (crear la burbuja, poner la tabla, avisar si la IA falló, etc.).
+- Solo comentarios, sin cambios de lógica. Compila sin errores.
 
 ---
 

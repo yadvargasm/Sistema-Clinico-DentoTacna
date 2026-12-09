@@ -402,3 +402,29 @@ Contenido:
 - Se armó leyendo el código y el script actuales (`DentoTacnaDB.sql`), no solo las bitácoras. Diferencia encontrada: el asistente ya guarda el historial por usuario (`SesionUsuario.Actual`), aunque `ASISTENTE_IA.md` todavía lo tiene como pendiente.
 - Solo documentación; no se cambió código.
 - **Agregado:** sección 5.12 "Cómo cambiar Claude por otra IA" en `EXPLICACION_IA_Y_PACIENTES.md`: qué no cambia (formulario, datos, `USP_IA_*`, entidad), los 4 pasos para cambiar de proveedor (clase nueva con `IProveedorIA`, una línea en la propiedad `ProveedorIA` de `clsAsistente_N`, los `catch` de Anthropic, NuGet y variable de entorno) y el requisito de que la nueva IA soporte *tool use*. Se aclaró que `clsAsistente_N` todavía conoce a Anthropic en esos dos puntos.
+
+## 08/12/2026 — Informe de Factibilidad v1.2 (datos del equipo y costos reales)
+
+- **Archivo:** `Downloads/Informe_de_Factibilidad_DentoTacna_v1.2.docx` (15 páginas). La v1.1 no se modificó.
+- **Datos dados por Gustavo:** docente Ing. Natividad Quispe Paredes; integrantes y códigos (Orbegozo Miranda 2024082174, Vargas Calizaya 2023078684, Vargas Maquera 2024081607); fechas oficiales del 20/11 al 08/12/2026; se hizo una entrevista; roles correctos; costos solo de luz, Azure y API de Anthropic; trabajo aportado por los integrantes (no remunerado).
+- **Cambios:**
+  - portada, versión 1.2 y nueva fila en el control de versiones;
+  - 1.2: fechas oficiales y tabla de fases (20/11 – 08/12);
+  - 3.1: se dice que hubo entrevista (los detalles quedan en amarillo);
+  - 4.2: sin impresiones, útiles ni internet. Luz S/ 9,36 (180 h × 0,065 kW × S/ 0,80/kWh), Azure SQL S/ 25,73 (6,86 USD, crédito de estudiante), Anthropic S/ 3,75 (< 1 USD). Tipo de cambio S/ 3,75;
+  - personal: 180 h × S/ 15 = S/ 2 700 (36 + 108 + 36 h; 60 h por integrante), las mismas horas aceptadas en el informe v4;
+  - total S/ 2 738,84; desembolso real S/ 13,11;
+  - financiero recalculado: B/C 1,12, VAN S/ 494,07, TIR 19,99 %; sensibilidad −S/ 1 744,10.
+- **Queda en amarillo:** "Aprobado por", detalles de la entrevista, responsable designado, supuestos del beneficio y las 4 capturas del anexo.
+- **Ajuste del mismo día (v1.2):**
+  - "Aprobado por: el equipo de desarrollo, 08/12/2026";
+  - 3.1: la entrevista fue al doctor a cargo de la clínica DentoTacna (no dio su nombre); la fecha y los hallazgos quedan en amarillo;
+  - 4.3: cada integrante da soporte y respaldo a su área, según los roles del 4.2.4 (Gustavo: base de datos, acceso, citas/atenciones y asistente IA).
+- **Cambio de nombre y versión:** a pedido de Gustavo, el informe queda como **versión 1.0** (una sola fila en el control de versiones, 08/12/2026). Archivo: `Downloads/Informe_de_Factibilidad_DentoTacna.docx`; se quitó el `_v1.2`.
+  - Se quitó la frase "Los textos resaltados en amarillo…" de la introducción.
+  - Entrevista: 20/11/2026, al doctor a cargo de DentoTacna. Faltan los hallazgos (en amarillo).
+- **Entrevista incorporada (08/12/2026):** se transcribió en la PC (Whisper, sin enviar el audio a ningún servicio) el audio de WhatsApp de la entrevista al doctor (2 min 37 s).
+  - 3.1: hallazgos en viñetas: historias en Excel cuya numeración se rompe al pasar un paciente a ortodoncia; contenido de la ficha; pagos en efectivo, tarjeta y Yape/Plin; prioridad administrativa (RENIEC, pasarela, agenda, asistente que avisa); imágenes y radiografías a futuro; el doctor no está todo el día.
+  - 4.1.2: la falta de guardado de archivos se vincula con el pedido de radiografías.
+  - 5.1.2: los supuestos quedan como "estimados por el equipo", porque el doctor no dio cifras; se quitó el amarillo.
+  - Índice actualizado en Word (16 páginas). Solo quedan en amarillo las 4 capturas del anexo.

@@ -137,7 +137,7 @@
             this.pnlCargos.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(255)))), ((int)(((byte)(255)))));
             this.pnlCargos.Location = new System.Drawing.Point(22, 80);
             this.pnlCargos.Name = "pnlCargos";
-            this.pnlCargos.Size = new System.Drawing.Size(707, 232);
+            this.pnlCargos.Size = new System.Drawing.Size(673, 232);
             this.pnlCargos.TabIndex = 2;
             // 
             // dgvCargos
@@ -174,7 +174,7 @@
             this.dgvCargos.Location = new System.Drawing.Point(16, 44);
             this.dgvCargos.Name = "dgvCargos";
             this.dgvCargos.RowHeadersVisible = false;
-            this.dgvCargos.Size = new System.Drawing.Size(675, 172);
+            this.dgvCargos.Size = new System.Drawing.Size(641, 172);
             this.dgvCargos.TabIndex = 1;
             this.dgvCargos.ThemeStyle.HeaderStyle.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.dgvCargos.ThemeStyle.RowsStyle.Font = new System.Drawing.Font("Segoe UI", 9.75F);
@@ -263,7 +263,7 @@
             this.pnlPagosHoy.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(255)))), ((int)(((byte)(255)))));
             this.pnlPagosHoy.Location = new System.Drawing.Point(22, 326);
             this.pnlPagosHoy.Name = "pnlPagosHoy";
-            this.pnlPagosHoy.Size = new System.Drawing.Size(707, 386);
+            this.pnlPagosHoy.Size = new System.Drawing.Size(673, 392);
             this.pnlPagosHoy.TabIndex = 3;
             // 
             // lblTotalDia
@@ -272,7 +272,7 @@
             this.lblTotalDia.BackColor = System.Drawing.Color.Transparent;
             this.lblTotalDia.Font = new System.Drawing.Font("Segoe UI", 9.75F, System.Drawing.FontStyle.Bold);
             this.lblTotalDia.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(31)))), ((int)(((byte)(42)))), ((int)(((byte)(48)))));
-            this.lblTotalDia.Location = new System.Drawing.Point(491, 350);
+            this.lblTotalDia.Location = new System.Drawing.Point(457, 356);
             this.lblTotalDia.Name = "lblTotalDia";
             this.lblTotalDia.Size = new System.Drawing.Size(200, 20);
             this.lblTotalDia.TabIndex = 3;
@@ -285,7 +285,7 @@
             this.lblResumenMetodos.BackColor = System.Drawing.Color.Transparent;
             this.lblResumenMetodos.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.lblResumenMetodos.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
-            this.lblResumenMetodos.Location = new System.Drawing.Point(16, 352);
+            this.lblResumenMetodos.Location = new System.Drawing.Point(16, 358);
             this.lblResumenMetodos.Name = "lblResumenMetodos";
             this.lblResumenMetodos.Size = new System.Drawing.Size(520, 17);
             this.lblResumenMetodos.TabIndex = 2;
@@ -328,7 +328,7 @@
             this.dgvPagosHoy.Name = "dgvPagosHoy";
             this.dgvPagosHoy.ReadOnly = true;
             this.dgvPagosHoy.RowHeadersVisible = false;
-            this.dgvPagosHoy.Size = new System.Drawing.Size(675, 296);
+            this.dgvPagosHoy.Size = new System.Drawing.Size(641, 302);
             this.dgvPagosHoy.TabIndex = 1;
             this.dgvPagosHoy.ThemeStyle.HeaderStyle.Font = new System.Drawing.Font("Segoe UI", 9.75F);
             this.dgvPagosHoy.ThemeStyle.ReadOnly = true;
@@ -429,7 +429,7 @@
             this.pnlRegistrarPago.Controls.Add(this.lblPaciente);
             this.pnlRegistrarPago.Controls.Add(this.lblRegistrarPago);
             this.pnlRegistrarPago.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(255)))), ((int)(((byte)(255)))), ((int)(((byte)(255)))));
-            this.pnlRegistrarPago.Location = new System.Drawing.Point(745, 80);
+            this.pnlRegistrarPago.Location = new System.Drawing.Point(711, 80);
             this.pnlRegistrarPago.Name = "pnlRegistrarPago";
             this.pnlRegistrarPago.Size = new System.Drawing.Size(350, 548);
             this.pnlRegistrarPago.TabIndex = 4;
@@ -710,7 +710,7 @@
             this.lblTipoPago.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(107)))), ((int)(((byte)(122)))), ((int)(((byte)(131)))));
             this.lblTipoPago.Location = new System.Drawing.Point(16, 110);
             this.lblTipoPago.Name = "lblTipoPago";
-            this.lblTipoPago.Size = new System.Drawing.Size(84, 15);
+            this.lblTipoPago.Size = new System.Drawing.Size(85, 15);
             this.lblTipoPago.TabIndex = 3;
             this.lblTipoPago.Text = "Tipo de pago *";
             // 
@@ -762,7 +762,7 @@
             this.pnlPasarela.Controls.Add(this.btnCobrarQR);
             this.pnlPasarela.Controls.Add(this.lblPasarela);
             this.pnlPasarela.FillColor = System.Drawing.Color.FromArgb(((int)(((byte)(247)))), ((int)(((byte)(250)))), ((int)(((byte)(251)))));
-            this.pnlPasarela.Location = new System.Drawing.Point(745, 642);
+            this.pnlPasarela.Location = new System.Drawing.Point(711, 642);
             this.pnlPasarela.Name = "pnlPasarela";
             this.pnlPasarela.Size = new System.Drawing.Size(350, 86);
             this.pnlPasarela.TabIndex = 5;
@@ -815,7 +815,7 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.AutoScroll = true;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(238)))), ((int)(((byte)(243)))), ((int)(((byte)(245)))));
-            this.ClientSize = new System.Drawing.Size(1168, 726);
+            this.ClientSize = new System.Drawing.Size(1185, 726);
             this.Controls.Add(this.pnlPasarela);
             this.Controls.Add(this.pnlRegistrarPago);
             this.Controls.Add(this.pnlPagosHoy);
