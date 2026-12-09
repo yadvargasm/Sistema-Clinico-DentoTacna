@@ -11,22 +11,6 @@ using Microsoft.Extensions.Logging;
 
 namespace WebhookMercadoPago
 {
-    /// <summary>
-    /// WEBHOOK de Mercado Pago para DentoTacna.
-    ///
-    /// Mercado Pago llama a esta función (POST) cada vez que se crea o cambia un pago.
-    /// La función:
-    ///   1. Lee el aviso (qué tipo es y el Id del pago).
-    ///   2. Comprueba la FIRMA para saber que el aviso viene de verdad de Mercado Pago.
-    ///   3. Pregunta a la API de Mercado Pago por ese pago (no se cree lo que dice el aviso).
-    ///   4. Si está aprobado, llama a dbo.USP_RegistrarPagoWebhook y el pago queda en la base,
-    ///      aunque la app de escritorio esté cerrada.
-    ///
-    /// Configuración (en Azure: Function App → Configuración → Variables de entorno):
-    ///   MERCADOPAGO_ACCESS_TOKEN    → el mismo Access Token que usa la app de escritorio.
-    ///   MERCADOPAGO_WEBHOOK_SECRET  → la "clave secreta" que da Mercado Pago al configurar el webhook.
-    ///   DENTOTACNA_CONEXION         → la cadena de conexión de Azure SQL.
-    /// </summary>
     public class FuncionWebhook
     {
         private static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
@@ -41,9 +25,6 @@ namespace WebhookMercadoPago
         public async Task<HttpResponseData> Run(
             [HttpTrigger(AuthorizationLevel.Anonymous, "post")] HttpRequestData req)
         {
-            // ---------- 1. Leer el aviso ----------
-            // Mercado Pago manda el tipo y el Id en la URL (?type=payment&data.id=123)
-            // y también en el cuerpo JSON ({"type":"payment","data":{"id":"123"}}).
             string cuerpo = await new StreamReader(req.Body).ReadToEndAsync();
             string tipo = req.Query["type"] ?? req.Query["topic"];
             string idDeLaUrl = req.Query["data.id"] ?? req.Query["id"];
@@ -59,7 +40,6 @@ namespace WebhookMercadoPago
                 return await Responder(req, HttpStatusCode.OK, "Aviso ignorado: no es de un pago.");
             }
 
-            // ---------- 2. Comprobar la firma ----------
             if (!FirmaValida(req, req.Query["data.id"]))
             {
                 log.LogWarning("Aviso rechazado: la firma x-signature no es válida (pago {IdPago}).", idPago);
@@ -68,12 +48,10 @@ namespace WebhookMercadoPago
 
             try
             {
-                // ---------- 3. Preguntar a Mercado Pago por el pago ----------
                 PagoMercadoPago pago = await ConsultarPago(idPago);
 
                 if (pago == null)
                 {
-                    // Por ejemplo, el aviso de prueba del panel usa un Id que no existe.
                     return await Responder(req, HttpStatusCode.OK, "El pago " + idPago + " no existe en esta cuenta.");
                 }
 
@@ -82,8 +60,6 @@ namespace WebhookMercadoPago
 
                 if (pago.estado != "approved")
                 {
-                    // Pendiente (por ejemplo un CIP todavía sin pagar) o rechazado: no se guarda nada.
-                    // Cuando se apruebe, Mercado Pago volverá a avisar.
                     return await Responder(req, HttpStatusCode.OK, "Pago no aprobado (" + pago.estado + "): no se registra.");
                 }
 
@@ -92,33 +68,21 @@ namespace WebhookMercadoPago
                     return await Responder(req, HttpStatusCode.OK, "El pago no es de un cobro de DentoTacna.");
                 }
 
-                // ---------- 4. Registrarlo en la base de datos ----------
                 string resultado = RegistrarEnBaseDeDatos(pago);
                 return await Responder(req, HttpStatusCode.OK, resultado);
             }
             catch (Exception ex)
             {
-                // Error temporal (sin internet, base de datos pausada, etc.).
-                // Responder 500 hace que Mercado Pago vuelva a intentar más tarde.
                 log.LogError(ex, "No se pudo procesar el pago {IdPago}.", idPago);
                 return await Responder(req, HttpStatusCode.InternalServerError, "Error temporal, reintentar.");
             }
         }
 
-        // ================================================================ Firma
-
-        /// <summary>
-        /// Comprueba el encabezado x-signature (formato "ts=...,v1=...").
-        /// Se arma el texto "id:[data.id];request-id:[x-request-id];ts:[ts];",
-        /// se calcula su HMAC-SHA256 con la clave secreta y se compara con v1.
-        /// </summary>
         private bool FirmaValida(HttpRequestData req, string idDeLaUrl)
         {
             string secreto = Environment.GetEnvironmentVariable("MERCADOPAGO_WEBHOOK_SECRET");
             if (string.IsNullOrWhiteSpace(secreto))
             {
-                // Sin clave configurada no se puede comprobar. Igual es seguro porque
-                // el paso 3 vuelve a consultar el pago a Mercado Pago con nuestro token.
                 log.LogWarning("Falta MERCADOPAGO_WEBHOOK_SECRET: no se comprueba la firma.");
                 return true;
             }
@@ -146,7 +110,6 @@ namespace WebhookMercadoPago
                 return false;
             }
 
-            // Si un dato no vino en el aviso, se quita del texto (así lo indica Mercado Pago).
             string texto = "";
             if (!string.IsNullOrEmpty(idDeLaUrl)) texto += "id:" + idDeLaUrl.ToLowerInvariant() + ";";
             if (!string.IsNullOrEmpty(idSolicitud)) texto += "request-id:" + idSolicitud + ";";
@@ -184,11 +147,8 @@ namespace WebhookMercadoPago
             }
             catch (JsonException)
             {
-                // Cuerpo que no es JSON: se ignora.
             }
         }
-
-        // ================================================================ API de Mercado Pago
 
         private class PagoMercadoPago
         {
@@ -199,7 +159,6 @@ namespace WebhookMercadoPago
             public string referencia;
         }
 
-        /// <summary>GET https://api.mercadopago.com/v1/payments/{id} con el Access Token.</summary>
         private static async Task<PagoMercadoPago> ConsultarPago(string idPago)
         {
             string token = Environment.GetEnvironmentVariable("MERCADOPAGO_ACCESS_TOKEN");
@@ -239,9 +198,6 @@ namespace WebhookMercadoPago
             return e.TryGetProperty(campo, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
         }
 
-        // ================================================================ Base de datos
-
-        /// <summary>Llama a dbo.USP_RegistrarPagoWebhook y devuelve el resultado en texto.</summary>
         private string RegistrarEnBaseDeDatos(PagoMercadoPago pago)
         {
             string cadena = Environment.GetEnvironmentVariable("DENTOTACNA_CONEXION");
